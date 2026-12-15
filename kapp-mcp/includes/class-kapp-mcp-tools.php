@@ -434,7 +434,7 @@ class Kapp_MCP_Tools {
 			),
 
 			'get_post'          => self::tool(
-				'Get one post/page/layout with its raw content (Divi 5 block markup) and modified_gmt (pass it as expected_modified when you change the post). For long Divi pages prefer divi_outline + divi_get_block.' . $untrust,
+				'Get one post/page/layout with its raw content (Divi 5 block markup) and modified_gmt (pass it as expected_modified when you change the post). write_readiness says whether KAPP can write to it, or which field and kind of markup make it read-only. For long Divi pages prefer divi_outline + divi_get_block.' . $untrust,
 				array(
 					'id'           => self::id(),
 					'include_meta' => self::b( 'Also return allowlisted post meta (default false).' ),
@@ -872,7 +872,8 @@ class Kapp_MCP_Tools {
 			$content          = function_exists( 'mb_strcut' ) ? mb_strcut( $content, 0, $max, 'UTF-8' ) : substr( $content, 0, $max );
 			$out['truncated'] = true;
 		}
-		$out['content'] = $content;
+		$out['content']         = $content;
+		$out['write_readiness'] = Kapp_MCP_Diagnostics::for_post( $p );
 		if ( ! empty( $a['include_meta'] ) ) {
 			$meta = array();
 			foreach ( get_post_meta( $p->ID ) as $k => $vals ) {

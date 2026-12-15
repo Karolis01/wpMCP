@@ -32,6 +32,7 @@ require_once __DIR__ . '/includes/class-kapp-mcp-guard.php';
 require_once __DIR__ . '/includes/class-kapp-mcp-audit.php';
 require_once __DIR__ . '/includes/class-kapp-mcp-snapshots.php';
 require_once __DIR__ . '/includes/class-kapp-mcp-blocks.php';
+require_once __DIR__ . '/includes/class-kapp-mcp-diagnostics.php';
 require_once __DIR__ . '/includes/class-kapp-mcp-tools.php';
 require_once __DIR__ . '/includes/class-kapp-mcp-divi.php';
 require_once __DIR__ . '/includes/class-kapp-mcp-woo.php';
