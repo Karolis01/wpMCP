@@ -2,6 +2,13 @@
 
 All notable changes to wpMCP are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Tested (no code change)
+
+- 0.2.0-beta.2 (the published ZIP) on **WordPress 7.2 with WooCommerce 11.3.2**, PHP 8.2.36 and Divi 5.20.1. Covered: clean install, read tools, refusals with categories off, Divi write and byte-identical rollback, WooCommerce price/stock rollback including the lookup table, conflict refusal, the lockout without an object cache, and uninstall. `readme.txt` now says `Tested up to: 7.2`; the published 0.2.0-beta.2 ZIP still says 7.1.
+- Claude Code 2.1.339 in one agent-driven session: `dry_run`, write with `expected_modified`, then `restore_snapshot` of a draft page title. Content, title, status, slug and meta were restored. The draft's date fields moved to the restore time, which is a known WordPress behaviour for drafts without a fixed date.
+
 ## 0.2.0-beta.2 — 2026-12-15
 
 Small maintenance fixes found in the security reviews of 0.2.0-beta.1. Each one tightens a check or makes a silent failure visible; none loosens the write policy. Supervised beta: test on staging first. See the [release notes](docs/RELEASE-NOTES-v0.2.0-beta.2.md).

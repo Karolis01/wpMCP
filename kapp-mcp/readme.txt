@@ -2,7 +2,7 @@
 Contributors: karolis01
 Tags: mcp, ai, woocommerce, divi, rollback
 Requires at least: 7.1
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 0.2.0-beta.2
 License: GPLv3 or later
@@ -72,7 +72,7 @@ Supported writes take a snapshot first and can be restored with `restore_snapsho
 
 = Which clients work? =
 
-Claude Code 2.1.339 over HTTP with `headersHelper` was tested for connection, tool list and one read-only call only. The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client. Codex CLI 0.167.2's MCP client was tested for connection, tool list, one read-only call and refused writes, without a model turn; agent-driven use through Codex is untested. ChatGPT's custom MCP connectors currently offer only OAuth or no authentication, so ChatGPT cannot connect to wpMCP, which requires an Application Password.
+Claude Code 2.1.339 over HTTP with `headersHelper` was tested for connection, tool list, a read-only call and one agent-driven session (dry run, write and restore of a draft page title). The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client. Codex CLI 0.167.2's MCP client was tested for connection, tool list, one read-only call and refused writes, without a model turn; agent-driven use through Codex is untested. ChatGPT's custom MCP connectors currently offer only OAuth or no authentication, so ChatGPT cannot connect to wpMCP, which requires an Application Password.
 
 = Does it work with Divi 5? =
 

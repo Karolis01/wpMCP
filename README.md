@@ -45,7 +45,7 @@ The endpoint is `https://your-site.example.com/wp-json/kapp-mcp/v1/mcp`. The set
 
 ## Connect a client
 
-**Tested clients:** Claude Code 2.1.339 (HTTP transport with `headersHelper`: it connected, listed the tools and made a read-only `site_info` call against a local test site). The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python). Codex CLI 0.167.2's MCP client, with the configuration below, connected, listed the 15 read tools, made a read-only `site_info` call and had direct write calls refused by the default policy, against a local test site; that test drove the client's MCP connection directly, with no model turn, so agent-driven use through Codex is untested. ChatGPT cannot currently connect (see below).
+**Tested clients:** Claude Code 2.1.339 (HTTP transport with `headersHelper`). It connected, listed the tools and made a read-only `site_info` call. In one agent-driven session against 0.2.0-beta.2 on WordPress 7.2, with only `content` enabled, it read a draft page, previewed a title change with `dry_run`, applied it with `expected_modified` and undid it with `restore_snapshot`. That session ran non-interactively, so the allowed-tools list stood in for the approval prompt. The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python). Codex CLI 0.167.2's MCP client, with the configuration below, connected, listed the 15 read tools, made a read-only `site_info` call and had direct write calls refused by the default policy, against a local test site; that test drove the client's MCP connection directly, with no model turn, so agent-driven use through Codex is untested. ChatGPT cannot currently connect (see below).
 
 Handle the agent user's Application Password **in your own terminal**, never through an AI agent or a chat.
 
@@ -59,7 +59,7 @@ Store `username:application-password` once in your OS keychain or secret manager
 security add-generic-password -s wpmcp-staging -a "$USER" -w
 ```
 
-### Claude Code — tested with 2.1.339 (connection and a read-only call)
+### Claude Code — tested with 2.1.339 (connection, read-only call, one agent-driven write and rollback)
 
 Create a helper script that prints the header as JSON, for example `~/.config/wpmcp/wpmcp-headers.sh` (mode 700; use its absolute path in the configuration below):
 
@@ -197,14 +197,14 @@ Everything a tool returns is sent to the AI provider behind your client. That in
 
 | Component | Status |
 |---|---|
-| WordPress | **7.1.5** |
-| WooCommerce | **11.3.1** |
-| PHP | **8.2** |
-| Divi | **5.20.1** |
+| WordPress | **7.1.5** and **7.2** (0.2.0-beta.2 on 7.2) |
+| WooCommerce | **11.3.1** and **11.3.2** (with WordPress 7.2) |
+| PHP | **8.2** (8.2.36) |
+| Divi | **5.20.1** (on both WordPress versions) |
 | Install method | Clean install from the release ZIP, and upgrade from the 0.2.0-beta.1 ZIP (*Upload Plugin → Replace current with uploaded*) |
 | MCP protocol | The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python) |
-| MCP client | Claude Code 2.1.339 over HTTP transport with `headersHelper`: connection, tool list and one read-only call only. Codex CLI 0.167.2 (`env_http_headers`): connection, tool list, one read-only call and refused writes, driven through its MCP client without a model turn |
-| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from any other build, multisite, Elementor and other builders, every other MCP client (ChatGPT cannot connect, see above), agent-driven use through Codex, writes made through Claude Code, caching, security and firewall plugins, and hosts that alter request headers. |
+| MCP client | Claude Code 2.1.339 over HTTP transport with `headersHelper`: connection, tool list, a read-only call, and one agent-driven `dry_run` → write → `restore_snapshot` session on a draft page (non-interactive; the allowed-tools list was the approval). Codex CLI 0.167.2 (`env_http_headers`): connection, tool list, one read-only call and refused writes, driven through its MCP client without a model turn |
+| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from any other build, multisite, Elementor and other builders, every other MCP client (ChatGPT cannot connect, see above), agent-driven use through Codex, Claude Code writes beyond that one session (WooCommerce, Divi, interactive approval), caching, security and firewall plugins, and hosts that alter request headers. |
 
 The plugin header requires WordPress 7.1 or newer and PHP 8.2 or newer.
 
@@ -230,6 +230,7 @@ Please read these before connecting a real site.
 - **Snapshots are not backups.** They hold the previous values of the fields wpMCP may change on that object (for a post: title, content, excerpt, status, slug, parent and menu order), in your database. They are not a copy of your site, can be evicted, and are deleted on uninstall. Keep host-level backups.
 - Side effects outside the database are not undone: emails, webhooks, cache or search-index updates, and anything another plugin does when a post or product is saved.
 - WordPress itself permanently empties the trash after its retention period (30 days by default).
+- Restoring a **draft** that has no fixed publish date sets its date fields (`post_date`, `post_modified`) to the time of the restore, because WordPress re-dates such drafts on every save. Content, title, status, slug and meta are restored.
 
 **Identity and approval**
 - **Confirmation is a two-step tool flow, not a human-only gate.** Rely on your MCP client's approval prompts.
