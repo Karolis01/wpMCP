@@ -111,6 +111,10 @@ if [[ "$(shasum -a 256 "$wc_zip" | cut -d' ' -f1)" != "$WC_SHA256" ]]; then
 	exit 1
 fi
 cp "$wc_zip" "$pkg/woocommerce.zip"
+# mktemp -d creates the directory 0700; the WP-CLI container runs as www-data (uid 33),
+# so it must be able to read the package directory and the two ZIPs it installs.
+chmod 0755 "$pkg"
+chmod 0644 "$pkg/woocommerce.zip" "$pkg/wpmcp.zip"
 echo "SHA-256 matches the pinned value"
 
 # ---- 3. the stack --------------------------------------------------------------------------
