@@ -4,7 +4,7 @@ Tags: mcp, ai, woocommerce, divi, rollback
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.2.0-beta.1
+Stable tag: 0.2.0-beta.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -46,7 +46,7 @@ wpMCP is not affiliated with or endorsed by WordPress, the WordPress Foundation 
 
 == Installation ==
 
-1. Upload the plugin ZIP through **Plugins → Add New → Upload Plugin**, (the ZIP is named `wpMCP-0.2.0-beta.1.zip`; its folder is `kapp-mcp`), or place the `kapp-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS.
+1. Upload the plugin ZIP through **Plugins → Add New → Upload Plugin**, (the ZIP is named `wpMCP-0.2.0-beta.2.zip`; its folder is `kapp-mcp`), or place the `kapp-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS.
 2. Create a dedicated user with the **Editor** or **Shop Manager** role.
 3. Go to **Settings → KAPP MCP**, choose that user as the agent user and save. Leave all write categories off. Until an agent user is designated, every MCP request is refused.
 4. Create an Application Password for that user under **Users → (agent user) → Edit**.
@@ -88,7 +88,7 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 
 == Changelog ==
 
-= Unreleased (planned 0.2.0-beta.2) =
+= 0.2.0-beta.2 =
 * An administrator now sees a warning when the audit log is not recording (missing table or failed insert). Writes are not refused.
 * Only a real (non-dry-run) write resets the consecutive-failure counter.
 * The 5-minute write lockout after 10 consecutive failures now also applies on sites without a persistent object cache (it was not enforced there).
@@ -110,6 +110,9 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 * WooCommerce: update-only, simple products, restricted fields.
 
 == Upgrade Notice ==
+
+= 0.2.0-beta.2 =
+Maintenance beta. Fixes the 5-minute write lockout on sites without a persistent object cache, and tightens several checks (un-trashing needs the destructive category, unsafe URLs in shortcode attributes are refused). Supervised use only; test on staging first.
 
 = 0.2.0-beta.1 =
 Beta, for supervised use only. Test on staging first. All write tools are off until a site administrator enables a category.

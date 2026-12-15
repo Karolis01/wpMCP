@@ -1,6 +1,6 @@
 # Security policy
 
-wpMCP gives an AI agent access to a WordPress site, so we take security reports seriously. wpMCP 0.2.0-beta.1 is a beta for supervised use; see the [README](README.md).
+wpMCP gives an AI agent access to a WordPress site, so we take security reports seriously. wpMCP 0.2.0-beta.2 is a beta for supervised use; see the [README](README.md).
 
 ## Reporting a vulnerability
 
@@ -15,7 +15,8 @@ We will acknowledge your report, keep you informed until it is resolved, and cre
 
 | Version | Supported |
 |---|---|
-| 0.2.0-beta.1 | Yes. Beta, supervised use only. |
+| 0.2.0-beta.2 | Yes. Beta, supervised use only. |
+| 0.2.0-beta.1 | No. Upgrade to 0.2.0-beta.2 (it fixes the write lockout on sites without a persistent object cache). |
 | Earlier builds | **No.** An earlier 0.1.0 was an unreleased internal prototype with no write policy. Do not use. |
 
 Only the latest release receives fixes during the beta.

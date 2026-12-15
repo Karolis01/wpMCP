@@ -2,7 +2,7 @@
 
 > Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi — read-only by default, scoped write permissions, preview/confirmation, snapshot before supported writes, rollback, conflict detection, audit log, no hosted relay.
 
-**Status: 0.2.0-beta.1 — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
+**Status: 0.2.0-beta.2 — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
 
 ![wpMCP demo: a read-only start, a previewed change, a snapshot and an undo](docs/media/demo.gif)
 
@@ -27,9 +27,9 @@ See the [tested matrix](#tested-matrix) for what has actually been exercised.
 
 Do this on **staging**.
 
-1. **Download** `wpMCP-0.2.0-beta.1.zip` and `wpMCP-0.2.0-beta.1.zip.sha256` from the [latest release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
+1. **Download** `wpMCP-0.2.0-beta.2.zip` and `wpMCP-0.2.0-beta.2.zip.sha256` from the [latest release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
    ```sh
-   shasum -a 256 -c wpMCP-0.2.0-beta.1.zip.sha256   # or: sha256sum -c wpMCP-0.2.0-beta.1.zip.sha256
+   shasum -a 256 -c wpMCP-0.2.0-beta.2.zip.sha256   # or: sha256sum -c wpMCP-0.2.0-beta.2.zip.sha256
    ```
 2. **Install:** *Plugins → Add New → Upload Plugin*, choose the ZIP, then **Activate**. The plugin folder is `kapp-mcp/` (see [Internal names](#internal-names)).
 3. **Create a dedicated agent user:** *Users → Add New*. Use role **Editor** (content) or **Shop Manager** (content + WooCommerce). Do not use an Administrator.
@@ -201,10 +201,10 @@ Everything a tool returns is sent to the AI provider behind your client. That in
 | WooCommerce | **11.3.1** |
 | PHP | **8.2** |
 | Divi | **5.20.1** |
-| Install method | Clean install from the release ZIP |
+| Install method | Clean install from the release ZIP, and upgrade from the 0.2.0-beta.1 ZIP (*Upload Plugin → Replace current with uploaded*) |
 | MCP protocol | The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python) |
 | MCP client | Claude Code 2.1.339 over HTTP transport with `headersHelper`: connection, tool list and one read-only call only. Codex CLI 0.167.2 (`env_http_headers`): connection, tool list, one read-only call and refused writes, driven through its MCP client without a model turn |
-| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from an earlier build, multisite, Elementor and other builders, every other MCP client (ChatGPT cannot connect, see above), agent-driven use through Codex, writes made through Claude Code, caching, security and firewall plugins, and hosts that alter request headers. |
+| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from any other build, multisite, Elementor and other builders, every other MCP client (ChatGPT cannot connect, see above), agent-driven use through Codex, writes made through Claude Code, caching, security and firewall plugins, and hosts that alter request headers. |
 
 The plugin header requires WordPress 7.1 or newer and PHP 8.2 or newer.
 
@@ -296,7 +296,7 @@ The product is called wpMCP, but this release keeps its legacy internal identifi
 
 ## Documentation
 
-- [Release notes for 0.2.0-beta.1](docs/RELEASE-NOTES-v0.2.0-beta.1.md)
+- [Release notes for 0.2.0-beta.2](docs/RELEASE-NOTES-v0.2.0-beta.2.md) ([earlier: 0.2.0-beta.1](docs/RELEASE-NOTES-v0.2.0-beta.1.md))
 - [Using wpMCP on a client store](docs/CLIENT-STORE-SAFETY.md)
 - [Security policy and how to report a vulnerability](SECURITY.md)
 - [Changelog](CHANGELOG.md)

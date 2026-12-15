@@ -2,9 +2,9 @@
 
 All notable changes to wpMCP are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] — planned 0.2.0-beta.2
+## 0.2.0-beta.2 — 2026-12-15
 
-Small maintenance fixes found in the security reviews of 0.2.0-beta.1. Each one tightens a check or makes a silent failure visible; none loosens the write policy. The plugin header and readme still say 0.2.0-beta.1 until the release.
+Small maintenance fixes found in the security reviews of 0.2.0-beta.1. Each one tightens a check or makes a silent failure visible; none loosens the write policy. Supervised beta: test on staging first. See the [release notes](docs/RELEASE-NOTES-v0.2.0-beta.2.md).
 
 ### Fixed
 

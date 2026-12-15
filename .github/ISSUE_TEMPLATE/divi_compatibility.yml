@@ -24,7 +24,7 @@ body:
     attributes:
       label: Versions
       description: wpMCP, WordPress, PHP, Divi (theme or plugin, and its version), WooCommerce if active.
-      placeholder: "wpMCP 0.2.0-beta.1, WordPress 7.1.5, PHP 8.2, Divi 5.20.1"
+      placeholder: "wpMCP 0.2.0-beta.2, WordPress 7.1.5, PHP 8.2, Divi 5.20.1"
     validations:
       required: true
   - type: dropdown

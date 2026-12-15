@@ -1,6 +1,6 @@
 # Using wpMCP on a client store
 
-A practical guide for agencies and freelancers. wpMCP 0.2.0-beta.1 is a **beta for supervised use**. Follow the steps in order. Don't skip ahead to writes.
+A practical guide for agencies and freelancers. wpMCP 0.2.0-beta.2 is a **beta for supervised use**. Follow the steps in order. Don't skip ahead to writes.
 
 > **Privacy warning.** Everything a wpMCP tool returns is sent to the AI provider behind your MCP client. Page and product content, drafts, private posts and allow-listed options can contain personal or confidential data. Before you connect a client store: check your client contract, your provider's data terms and the client's privacy policy; tell the client that this happens; and don't connect sites whose content you aren't allowed to share. wpMCP keeps orders, customers, coupons and privacy requests out of reach, but free-text fields can still contain personal data.
 
