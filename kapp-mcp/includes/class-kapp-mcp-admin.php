@@ -49,6 +49,17 @@ class Kapp_MCP_Admin {
 	}
 
 	/**
+	 * Warn administrators when the audit log is not recording (admin_notices).
+	 * Warning only: writes still proceed, protected by snapshots and verification.
+	 */
+	public static function audit_notice() {
+		if ( ! current_user_can( 'manage_options' ) || '' === Kapp_MCP_Audit::problem() ) {
+			return;
+		}
+		echo '<div class="notice notice-error"><p><strong>KAPP MCP audit log is not recording.</strong> The audit table is missing or the last write could not be logged, so write attempts may be unaudited. Writes are still allowed and protected by snapshots. Reactivate the plugin or check that the database user may create tables.</p></div>';
+	}
+
+	/**
 	 * Save the policy and agent user (admin-post.php, POST only).
 	 */
 	public static function save() {
@@ -176,7 +187,7 @@ class Kapp_MCP_Admin {
 
 			<h2>3. Recent write attempts (newest 50)</h2>
 			<?php if ( ! $audit ) : ?>
-				<p>No write attempts recorded yet.</p>
+				<p><?php echo '' === Kapp_MCP_Audit::problem() ? 'No write attempts recorded yet.' : 'The audit log is not recording (see the warning at the top of this page).'; ?></p>
 			<?php else : ?>
 				<table class="widefat striped">
 					<thead><tr><th>Time (UTC)</th><th>User</th><th>Credential</th><th>Tool</th><th>Object</th><th>Fields</th><th>Result</th><th>Snapshot</th><th>Rollback</th></tr></thead>

@@ -32,7 +32,7 @@ class V02_Fake_Theme {
 	}
 }
 function wp_get_theme() { return new V02_Fake_Theme(); }
-function dbDelta( $sql ) { $GLOBALS['wpdb']->tables[ $GLOBALS['wpdb']->prefix . 'kapp_mcp_audit' ] = $GLOBALS['wpdb']->tables[ $GLOBALS['wpdb']->prefix . 'kapp_mcp_audit' ] ?? array(); return array(); }
+function dbDelta( $sql ) { if ( ! empty( $GLOBALS['dbdelta_off'] ) ) { return array(); } $GLOBALS['wpdb']->tables[ $GLOBALS['wpdb']->prefix . 'kapp_mcp_audit' ] = $GLOBALS['wpdb']->tables[ $GLOBALS['wpdb']->prefix . 'kapp_mcp_audit' ] ?? array(); return array(); }
 
 /** Fake $wpdb for exactly the statements Kapp_MCP_Audit issues; unknown SQL fails the run. */
 class V02_Fake_DB {
@@ -100,6 +100,10 @@ class V02_Fake_DB {
 	}
 	public function get_var( $sql ) {
 		$sql = $this->ident( $sql );
+		if ( preg_match( "/^SHOW TABLES LIKE '(.*)'$/", $sql, $m ) ) {
+			$name = stripslashes( stripslashes( $m[1] ) );
+			return isset( $this->tables[ $name ] ) ? $name : null;
+		}
 		if ( preg_match( '/^SELECT id FROM (\S+) ORDER BY id DESC LIMIT 1 OFFSET (\d+)$/', $sql, $m ) ) {
 			$ids = array_keys( $this->tables[ $m[1] ] );
 			rsort( $ids );
@@ -1288,6 +1292,212 @@ check( 'S5 uninstall purge: site content untouched', array_keys( $before_pages )
 check( 'RC2 F-E uninstall purge: every kapp_mcp_* transient (rate limits, lockout, notices) deleted; other transients kept', array( 'other_plugin_cache' => 'x' ) === $GLOBALS['transients'], json_encode( $GLOBALS['transients'] ) );
 $un = (string) file_get_contents( dirname( __DIR__, 2 ) . '/kapp-mcp/uninstall.php' );
 check( 'S5 uninstall.php runs the purge after the connection-store uninstall', false !== strpos( $un, 'Kapp_MCP_Audit::purge_site();' ) && strpos( $un, 'Kapp_MCP_Grants_Store::uninstall();' ) < strpos( $un, 'Kapp_MCP_Audit::purge_site();' ) );
+
+/* ======================== v0.2.0-beta.2 maintenance ======================== */
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); }
+}
+$GLOBALS['options']['kapp_mcp_agent_user'] = 1; // The S5 purge above deleted it.
+policy( 'content', 'publish', 'woo', 'settings', 'destructive' );
+
+/* ---- L-6: the audit log must not fail open silently ---- */
+$GLOBALS['wpdb']->tables = array();
+unset( $GLOBALS['options']['kapp_mcp_audit_db_version'], $GLOBALS['options']['kapp_mcp_audit_failed'] );
+$GLOBALS['dbdelta_off'] = true;
+$l6 = Kapp_MCP_Audit::ensure_table();
+check( 'L-6 ensure_table: dbDelta created no table → returns false and the schema version is NOT recorded', false === $l6 && false === get_option( 'kapp_mcp_audit_db_version' ), var_export( $l6, true ) . ' / ' . var_export( get_option( 'kapp_mcp_audit_db_version' ), true ) );
+$GLOBALS['dbdelta_off'] = false;
+$l6 = Kapp_MCP_Audit::ensure_table();
+check( 'L-6 ensure_table retries on the next call, creates the table and then records the version', true === $l6 && isset( $GLOBALS['wpdb']->tables['wp_kapp_mcp_audit'] ) && Kapp_MCP_Audit::DB_VERSION === get_option( 'kapp_mcp_audit_db_version' ) );
+check( 'L-6 healthy audit: problem() reports nothing', method_exists( 'Kapp_MCP_Audit', 'problem' ) && '' === Kapp_MCP_Audit::problem() );
+// Table dropped while the version option still says "current".
+unset( $GLOBALS['wpdb']->tables['wp_kapp_mcp_audit'] );
+check( 'L-6 missing table (version option still set) → problem() = missing', method_exists( 'Kapp_MCP_Audit', 'problem' ) && 'missing' === Kapp_MCP_Audit::problem() );
+$GLOBALS['dbdelta_off'] = true;
+$l6p = mk( 'L6', '<p>x</p>' );
+$r = call( 'update_post', array( 'id' => $l6p, 'title' => 'L6 unaudited', 'expected_modified' => mod( $l6p ), 'confirm' => true ) );
+check( 'L-6 write with a missing audit table still proceeds (warning only, no new refusal)', ! $r['error'] && 'L6 unaudited' === get_post( $l6p )->post_title, $r['text'] );
+check( 'L-6 after the failed audit insert the failure is remembered (table still missing → problem() = missing) and the version is reset so the table is retried', method_exists( 'Kapp_MCP_Audit', 'problem' ) && 'missing' === Kapp_MCP_Audit::problem() && false === get_option( 'kapp_mcp_audit_db_version' ) && ! empty( $GLOBALS['options']['kapp_mcp_audit_failed'] ), var_export( get_option( 'kapp_mcp_audit_failed' ), true ) );
+$GLOBALS['dbdelta_off'] = false;
+// Admin notice.
+check( 'L-6 admin notice method exists and is hooked on admin_notices', method_exists( 'Kapp_MCP_Admin', 'audit_notice' ) && false !== strpos( (string) file_get_contents( dirname( __DIR__, 2 ) . '/kapp-mcp/kapp-mcp.php' ), "'admin_notices'" ) );
+ob_start();
+method_exists( 'Kapp_MCP_Admin', 'audit_notice' ) && Kapp_MCP_Admin::audit_notice();
+$l6n = ob_get_clean();
+check( 'L-6 admin sees a visible error notice naming the audit log', false !== strpos( $l6n, 'notice-error' ) && false !== stripos( $l6n, 'audit log' ), $l6n );
+$GLOBALS['test_cap_fn'] = function () { return false; };
+ob_start();
+method_exists( 'Kapp_MCP_Admin', 'audit_notice' ) && Kapp_MCP_Admin::audit_notice();
+$l6n2 = ob_get_clean();
+unset( $GLOBALS['test_cap_fn'] );
+check( 'L-6 users without manage_options see no audit notice', '' === $l6n2, $l6n2 );
+// Recovery: the next write recreates the table, records and clears the warning.
+fresh_limits();
+$r = call( 'update_post', array( 'id' => $l6p, 'title' => 'L6 audited again', 'expected_modified' => mod( $l6p ), 'confirm' => true ) );
+check( 'L-6 once the table can be created again the next write is audited and the warning clears', ! $r['error'] && method_exists( 'Kapp_MCP_Audit', 'problem' ) && '' === Kapp_MCP_Audit::problem() && 'update_post' === ( audit_rows()[0]['tool'] ?? '' ) && 'ok' === ( audit_rows()[0]['result'] ?? '' ), json_encode( array( $r['text'], method_exists( 'Kapp_MCP_Audit', 'problem' ) ? Kapp_MCP_Audit::problem() : 'n/a' ) ) );
+// A failed insert on an existing table is flagged too, and clears on the next success.
+$GLOBALS['wpdb']->fail_insert = true;
+fresh_limits();
+call( 'update_post', array( 'id' => $l6p, 'title' => 'L6 insert fails', 'expected_modified' => mod( $l6p ), 'confirm' => true ) );
+$GLOBALS['wpdb']->fail_insert = false;
+check( 'L-6 a failed audit insert is flagged: problem() = insert_failed', method_exists( 'Kapp_MCP_Audit', 'problem' ) && 'insert_failed' === Kapp_MCP_Audit::problem() );
+fresh_limits();
+call( 'update_post', array( 'id' => $l6p, 'title' => 'L6 insert ok', 'expected_modified' => mod( $l6p ), 'confirm' => true ) );
+check( 'L-6 the next successful audit insert clears the flag', method_exists( 'Kapp_MCP_Audit', 'problem' ) && '' === Kapp_MCP_Audit::problem() );
+$GLOBALS['options']['kapp_mcp_audit_failed'] = 1;
+Kapp_MCP_Audit::purge_site();
+check( 'L-6 uninstall purge removes the failure flag option', ! array_key_exists( 'kapp_mcp_audit_failed', $GLOBALS['options'] ) );
+$GLOBALS['options']['kapp_mcp_agent_user'] = 1;
+policy( 'content', 'publish', 'woo', 'settings', 'destructive' );
+
+/* ---- L-2: a dry run must not reset the consecutive-failure counter ---- */
+$GLOBALS['auto_fresh'] = false;
+fresh_limits();
+Kapp_MCP_Audit::$now = 1900000000;
+$l2p = mk( 'L2', '<p>x</p>' );
+for ( $i = 0; $i < 9; $i++ ) {
+	call( 'update_post', array( 'id' => $l2p, 'title' => 'x', 'expected_modified' => '2000-01-01 00:00:00' ) );
+}
+$r = call( 'update_post', array( 'id' => $l2p, 'title' => 'dry', 'expected_modified' => mod( $l2p ), 'dry_run' => true ) );
+check( 'L-2 precondition: the dry run succeeds', ! $r['error'] && 'L2' === get_post( $l2p )->post_title, $r['text'] );
+call( 'update_post', array( 'id' => $l2p, 'title' => 'x', 'expected_modified' => '2000-01-01 00:00:00' ) ); // 10th failure.
+$r = call( 'update_post', array( 'id' => $l2p, 'title' => 'locked?', 'expected_modified' => mod( $l2p ) ) );
+check( 'L-2 9 failures + dry run + 1 failure → lockout (rate_limited), valid write not applied', 'rate_limited' === $r['code'] && 'L2' === get_post( $l2p )->post_title, $r['text'] );
+Kapp_MCP_Audit::$now += 301;
+for ( $i = 0; $i < 9; $i++ ) {
+	call( 'update_post', array( 'id' => $l2p, 'title' => 'x', 'expected_modified' => '2000-01-01 00:00:00' ) );
+}
+$r = call( 'update_post', array( 'id' => $l2p, 'title' => 'Real success', 'expected_modified' => mod( $l2p ) ) );
+call( 'update_post', array( 'id' => $l2p, 'title' => 'x', 'expected_modified' => '2000-01-01 00:00:00' ) );
+$r2 = call( 'update_post', array( 'id' => $l2p, 'title' => 'Not locked after real success', 'expected_modified' => mod( $l2p ) ) );
+check( 'L-2 a real (non-dry-run) success still resets the count', ! $r['error'] && ! $r2['error'] && 'Not locked after real success' === get_post( $l2p )->post_title, $r['text'] . ' / ' . $r2['text'] );
+Kapp_MCP_Audit::$now = null;
+$GLOBALS['auto_fresh'] = true;
+
+/* ---- L-2b: real WordPress returns scalar transients as strings when no object cache is used; the lockout must still apply ---- */
+$GLOBALS['auto_fresh'] = false;
+fresh_limits();
+Kapp_MCP_Audit::$now = 1950000000;
+$l2b = mk( 'L2b', '<p>x</p>' );
+$GLOBALS['transients']['kapp_mcp_lock_' . get_current_user_id()] = (string) ( Kapp_MCP_Audit::$now + 200 ); // As get_transient() returns it from the options table.
+$r = call( 'update_post', array( 'id' => $l2b, 'title' => 'locked?', 'expected_modified' => mod( $l2b ) ) );
+check( 'L-2b lockout stored as a numeric STRING (real get_transient without an object cache) is still enforced → rate_limited, not written', 'rate_limited' === $r['code'] && 'L2b' === get_post( $l2b )->post_title, $r['text'] );
+Kapp_MCP_Audit::$now += 201;
+$r = call( 'update_post', array( 'id' => $l2b, 'title' => 'unlocked', 'expected_modified' => mod( $l2b ) ) );
+check( 'L-2b a string lockout in the past no longer applies', ! $r['error'] && 'unlocked' === get_post( $l2b )->post_title, $r['text'] );
+Kapp_MCP_Audit::$now = null;
+$GLOBALS['auto_fresh'] = true;
+
+/* ---- N-3: update_post out of the trash needs the destructive category ---- */
+$n3 = mk( 'N3 trashed', '<p>n3</p>', 'page', 'trash' );
+policy( 'content', 'publish', 'woo', 'settings' ); // destructive off.
+$n = snaps();
+$r = call( 'update_post', array( 'id' => $n3, 'status' => 'draft', 'expected_modified' => mod( $n3 ), 'confirm' => true ) );
+check( 'N-3 update_post status draft on a trashed page with destructive off → forbidden write_disabled (destructive), still trashed, no snapshot', 'forbidden' === $r['code'] && 'write_disabled' === $r['reason'] && 'destructive' === ( $r['data']['error']['category'] ?? '' ) && 'trash' === get_post( $n3 )->post_status && snaps() === $n, $r['text'] );
+$r = call( 'update_post', array( 'id' => $n3, 'status' => 'draft', 'expected_modified' => mod( $n3 ), 'dry_run' => true ) );
+check( 'N-3 the same untrash as a dry run is refused too', 'forbidden' === $r['code'] && 'trash' === get_post( $n3 )->post_status, $r['text'] );
+$r = call( 'update_post', array( 'id' => $n3, 'status' => 'publish', 'expected_modified' => mod( $n3 ), 'confirm' => true ) );
+check( 'N-3 untrash straight to publish with destructive off → refused, still trashed', 'trash' === get_post( $n3 )->post_status && $r['error'], $r['text'] );
+$r = call( 'update_post', array( 'id' => $n3, 'title' => 'N3 retitled', 'expected_modified' => mod( $n3 ), 'confirm' => true ) );
+check( 'N-3 a field edit that does not change the status of a trashed page is unchanged by this fix', ! $r['error'] && 'trash' === get_post( $n3 )->post_status, $r['text'] );
+$dp3 = mk( 'N3 draft', '<p>n3</p>' );
+$r = call( 'update_post', array( 'id' => $dp3, 'status' => 'pending', 'expected_modified' => mod( $dp3 ), 'confirm' => true ) );
+check( 'N-3 a status change on a non-trashed page still works with destructive off', ! $r['error'] && 'pending' === get_post( $dp3 )->post_status, $r['text'] );
+policy( 'content', 'publish', 'woo', 'settings', 'destructive' );
+$r = call( 'update_post', array( 'id' => $n3, 'status' => 'draft', 'expected_modified' => mod( $n3 ), 'confirm' => true ) );
+check( 'N-3 with destructive on, the untrash works (snapshot-backed)', ! $r['error'] && 'draft' === get_post( $n3 )->post_status && isset( $r['data']['snapshot_id'] ), $r['text'] );
+$GLOBALS['test_cap_fn'] = function ( $cap ) { return 'delete_post' === $cap ? false : true; };
+$n3b = mk( 'N3 trashed no cap', '<p>n3</p>', 'page', 'trash' );
+$r = call( 'update_post', array( 'id' => $n3b, 'status' => 'draft', 'expected_modified' => mod( $n3b ), 'confirm' => true ) );
+unset( $GLOBALS['test_cap_fn'] );
+check( 'N-3 untrash also needs the delete_post capability (same as restore)', 'forbidden' === $r['code'] && 'trash' === get_post( $n3b )->post_status, $r['text'] );
+
+/* ---- N-1: javascript:/vbscript:/data:text/html in shortcode attribute values (Divi 4 shortcodes) ---- */
+policy( 'content', 'publish', 'woo', 'settings', 'destructive' );
+foreach ( $js_vectors as $label => $url ) {
+	$sc = '[et_pb_section][et_pb_row][et_pb_column type="4_4"][et_pb_button button_url="' . $url . '" button_text="Go"][/et_pb_button][/et_pb_column][/et_pb_row][/et_pb_section]';
+	check( "N-1 shortcode attribute normalisation catches $label", method_exists( 'Kapp_MCP_Guard', 'shortcode_has_bad_url' ) && Kapp_MCP_Guard::shortcode_has_bad_url( $sc ), $url );
+}
+$n1_ok = array(
+	'https URL'            => '[et_pb_button button_url="https://example.org/?a=1&b=2" button_text="Go"]',
+	'mailto'               => '[et_pb_button button_url="mailto:a@example.org"]',
+	'data:image'           => '[et_pb_image src="data:image/png;base64,AA=="]',
+	'relative'             => '[et_pb_button button_url="/contact/#form"]',
+	'text mentions js'     => '[et_pb_text]Use javascript: in links is unsafe.[/et_pb_text]',
+	'button text mentions' => '[et_pb_button button_text="Learn JavaScript: the basics" button_url="https://example.org/"]',
+	'prose outside tags'   => 'Write javascript:alert(1) here, not in a tag.',
+	'unclosed brackets'    => str_repeat( '[a ', 2000 ),
+);
+foreach ( $n1_ok as $label => $sc ) {
+	check( "N-1 no false positive: $label", ! method_exists( 'Kapp_MCP_Guard', 'shortcode_has_bad_url' ) ? false : ! Kapp_MCP_Guard::shortcode_has_bad_url( $sc ) );
+}
+foreach ( array(
+	'single quotes' => "[et_pb_button button_url='javascript:alert(1)']",
+	'unquoted'      => '[et_pb_button button_url=javascript:alert(1)]',
+	'second attr'   => '[et_pb_button button_text="x" url_new_window="off" button_url="  JAVA&#x09;SCRIPT:alert(1)"]',
+	'vbscript'      => '[x link="vbscript:msgbox(1)"]',
+	'data html'     => '[x link="data:text/html;base64,PHNjcmlwdD4="]',
+	'bracket in attr' => '[x t="[" button_url="javascript:alert(1)"]',
+) as $label => $sc ) {
+	check( "N-1 attribute forms caught: $label", method_exists( 'Kapp_MCP_Guard', 'shortcode_has_bad_url' ) && Kapp_MCP_Guard::shortcode_has_bad_url( $sc ), $sc );
+}
+$bad_sc = '[et_pb_section][et_pb_row][et_pb_column type="4_4"][et_pb_button button_url="javascript:alert(1)" button_text="Go"][/et_pb_button][/et_pb_column][/et_pb_row][/et_pb_section]';
+$ok_sc  = '[et_pb_section][et_pb_row][et_pb_column type="4_4"][et_pb_button button_url="https://example.org/" button_text="Go"][/et_pb_button][/et_pb_column][/et_pb_row][/et_pb_section]';
+$n1p    = mk( 'N1 Divi 4', $ok_sc );
+$n1b    = state_of( $n1p );
+$n      = count( $GLOBALS['posts'] );
+$paths  = array(
+	'update_post'     => array( 'update_post', array( 'id' => $n1p, 'content' => $bad_sc, 'expected_modified' => mod( $n1p ) ) ),
+	'create_post'     => array( 'create_post', array( 'title' => 'N1b', 'content' => $bad_sc ) ),
+	'replace_in_post' => array( 'replace_in_post', array( 'id' => $n1p, 'find' => $ok_sc, 'replace' => $bad_sc, 'expected_modified' => mod( $n1p ) ) ),
+);
+foreach ( $paths as $t => $c ) {
+	$r = call( $c[0], $c[1] );
+	check( "N-1 $t with a javascript: shortcode URL → invalid_input unsafe_url_scheme, nothing written", 'invalid_input' === $r['code'] && 'unsafe_url_scheme' === $r['reason'] && state_of( $n1p ) === $n1b && count( $GLOBALS['posts'] ) === $n, $r['text'] );
+}
+$r = call( 'update_post', array( 'id' => $n1p, 'content' => str_replace( 'example.org', 'example.com', $ok_sc ), 'expected_modified' => mod( $n1p ), 'confirm' => true ) );
+check( 'N-1 an ordinary shortcode URL change is still accepted', ! $r['error'], $r['text'] );
+
+/* ---- G1-R1: a user restore of a CSS snapshot also checks the CURRENTLY stored CSS ---- */
+$g1r_saved = $GLOBALS['test_filters'] ?? array();
+policy( 'settings' );
+get_post( $cssid )->post_content = 'body{color:teal}';
+$g1r_clean = Kapp_MCP_Snapshots::css( get_post( $cssid ), 'g1r clean snapshot' );
+$GLOBALS['test_filters']['content_save_pre'] = function ( $v ) { return str_replace( '>', '&gt;', $v ); };
+get_post( $cssid )->post_content = 'a > b{color:red}'; // Admin CSS the filter would change.
+$n = snaps();
+$r = call( 'restore_snapshot', array( 'snapshot_id' => $g1r_clean, 'expected_modified' => mod( $cssid ), 'confirm' => true ) );
+check( 'G1-R1 user restore of a clean CSS snapshot over kses-unstable CURRENT CSS → refused kses_would_alter_existing, CSS unchanged, no new snapshot', 'invalid_input' === $r['code'] && 'kses_would_alter_existing' === $r['reason'] && 'a > b{color:red}' === get_post( $cssid )->post_content && snaps() === $n, $r['text'] );
+get_post( $cssid )->post_content = 'body{color:olive}';
+$r = call( 'restore_snapshot', array( 'snapshot_id' => $g1r_clean, 'expected_modified' => mod( $cssid ), 'confirm' => true ) );
+check( 'G1-R1 user restore over stable current CSS still works', ! $r['error'] && 'body{color:teal}' === get_post( $cssid )->post_content, $r['text'] );
+$GLOBALS['test_filters'] = $g1r_saved;
+
+/* ---- G-3 / W-1: a PHP Error inside the WooCommerce save is rolled back automatically ---- */
+policy( 'woo' );
+foreach ( array( 'Exception' => 'Exception', 'Error' => 'Error' ) as $label => $class ) {
+	$w1p = mkproduct();
+	$GLOBALS['wc_save_tamper'] = function ( $p ) use ( $class ) {
+		$GLOBALS['wc_save_tamper'] = null; // One shot: the rollback save must work.
+		$GLOBALS['meta'][ $p->id ]['_regular_price'] = array( '99.00' ); // Partial write before the failure.
+		throw new $class( 'boom inside WooCommerce save' );
+	};
+	$r = call( 'wc_save_product', array( 'id' => $w1p, 'regular_price' => '12.00', 'expected_modified' => mod( $w1p ), 'confirm' => true ) );
+	$GLOBALS['wc_save_tamper'] = null;
+	check( "G-3 $label thrown inside the Woo save → write_failed with automatic rollback, price restored", 'write_failed' === $r['code'] && true === ( $r['data']['error']['rollback']['rolled_back'] ?? null ) && '10.00' === get_post_meta( $w1p, '_regular_price', true ), $r['text'] . ' / ' . get_post_meta( $w1p, '_regular_price', true ) );
+	check( "G-3 $label: the error text does not leak the exception message", false === strpos( $r['text'], 'boom inside' ), $r['text'] );
+}
+
+/* ---- N-3 (products): wc_save_product out of the trash needs destructive too ---- */
+$n3w = mkproduct();
+get_post( $n3w )->post_status = 'trash';
+policy( 'woo', 'publish' ); // destructive off.
+$n = snaps();
+$r = call( 'wc_save_product', array( 'id' => $n3w, 'status' => 'draft', 'expected_modified' => mod( $n3w ), 'confirm' => true ) );
+check( 'N-3 wc_save_product status draft on a trashed product with destructive off → forbidden write_disabled (destructive), still trashed, no snapshot', 'forbidden' === $r['code'] && 'write_disabled' === $r['reason'] && 'destructive' === ( $r['data']['error']['category'] ?? '' ) && 'trash' === get_post( $n3w )->post_status && snaps() === $n, $r['text'] );
+policy( 'woo', 'publish', 'destructive' );
+$r = call( 'wc_save_product', array( 'id' => $n3w, 'status' => 'draft', 'expected_modified' => mod( $n3w ), 'confirm' => true ) );
+check( 'N-3 wc_save_product with destructive on, the untrash works', ! $r['error'] && 'draft' === get_post( $n3w )->post_status, $r['text'] );
 
 echo "\n$count checks, " . ( $fails ? "$fails FAILED" : 'all passed' ) . "\n";
 exit( $fails ? 1 : 0 );

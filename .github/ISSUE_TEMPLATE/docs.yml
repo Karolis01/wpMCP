@@ -1,0 +1,23 @@
+name: Documentation
+description: Something in the README, release notes or other docs is wrong, missing or unclear.
+title: "[docs] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Which page and section?
+      placeholder: "README.md → Connect a client → Claude Code"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or unclear?
+      description: If the docs claim something that did not match what you saw, say what you saw (redacted).
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested wording (optional)

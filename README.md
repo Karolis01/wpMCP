@@ -45,7 +45,7 @@ The endpoint is `https://your-site.example.com/wp-json/kapp-mcp/v1/mcp`. The set
 
 ## Connect a client
 
-**Tested clients:** Claude Code 2.1.339 (HTTP transport with `headersHelper`: it connected, listed the tools and made a read-only `site_info` call against a local test site). The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python). The Codex and ChatGPT sections below are **configuration examples — untested**.
+**Tested clients:** Claude Code 2.1.339 (HTTP transport with `headersHelper`: it connected, listed the tools and made a read-only `site_info` call against a local test site). The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python). The Codex section below is a **configuration example — untested**; ChatGPT cannot currently connect (see below).
 
 Handle the agent user's Application Password **in your own terminal**, never through an AI agent or a chat.
 
@@ -105,9 +105,9 @@ exclude = ["WPMCP_AUTHORIZATION"]
 
 The `exclude` keeps the variable out of the commands Codex runs. Even so, assume the agent can read the credential (see above). Keep Codex's approval prompts on for this server.
 
-### ChatGPT — configuration example — untested
+### ChatGPT — not supported (untested)
 
-**Untested.** It is not known whether ChatGPT's custom MCP connectors can send a static HTTP Basic `Authorization` header to a self-hosted endpoint, so there is no ChatGPT setup guide.
+As of December 2026, OpenAI's documentation lists only **OAuth** or **no authentication** for custom MCP servers in ChatGPT (Business and Enterprise/Edu plans, web), and says ChatGPT cannot present custom API keys. wpMCP requires a WordPress Application Password sent as an HTTP Basic `Authorization` header, so ChatGPT cannot connect to it. There is no ChatGPT setup guide. Do not work around this with a proxy that injects the credential in front of your site: that would make the endpoint usable without one.
 
 Other MCP clients that support Streamable HTTP and a custom `Authorization` header should work in principle. They are untested.
 
@@ -145,12 +145,12 @@ Treat everything the agent reads as untrusted. See [prompt injection](#prompt-in
 | **Post-type allowlist** | Generic post tools reach only `post`, `page`, Divi layout and template types, and (read-only) `product`. Orders, coupons, privacy requests, menus, attachments and internal records answer `not_found`. |
 | **Snapshot before write** | Each supported write first stores a snapshot and reads it back. If that fails, nothing is written (`snapshot_failed`). `create_post` stores its snapshot before it inserts the post. |
 | **Verify after write** | The saved record is read back and compared with what was intended, including the title, content and excerpt (for products the name and descriptions) when they were not changed. On a mismatch wpMCP tries to restore the snapshot and returns `verification_failed`. If WordPress saves and then returns an error, wpMCP restores the snapshot and re-reads the object; the result's `rollback.rolled_back` is `true` only if the object matches the snapshot again. |
-| **Rollback** | `restore_snapshot` puts the saved state back. For `create_post` the "created" snapshot restores by moving the new post to trash. A restore that moves an object into or out of the trash also needs the `destructive` category. |
+| **Rollback** | `restore_snapshot` puts the saved state back. For `create_post` the "created" snapshot restores by moving the new post to trash. A restore that moves an object into or out of the trash also needs the `destructive` category, and so does taking a trashed post or product out of the trash with `update_post` or `wc_save_product`. |
 | **Preview** | Every write tool accepts `dry_run: true` and returns what would change (`from` → `to`) without writing or snapshotting. |
 | **Confirm** | Price/stock fields, any status change, `delete_post`, `replace_in_post` with `replace_all`, every settings write and every restore need `confirm: true`. Without it you get `approval_required` and the same preview. |
 | **Conflict detection** | Reads return `modified_gmt`. Writes to existing posts, products and Additional CSS must send it back as `expected_modified`. If someone edited in the meantime you get `stale_revision` and nothing is written. A restore needs the object to be unchanged since the write that made the snapshot, unless you pass the current value as `expected_modified` to restore anyway. |
 | **Audit log** | Every write attempt, including refusals (dry runs and reads are not logged), records time, user, Application Password name and identifier, tool, object, changed field **names**, snapshot id, result and rollback outcome. Price, stock and status values are kept; other values never are. The last 50 show on the settings page. |
-| **Rate limits** | Per user, counted per write-tool call (dry runs and `approval_required` previews count; reads and calls refused because their category is disabled do not): 30 per minute and 300 per hour (`rate_limited`). 10 failed write calls in a row lock writes for that user for 5 minutes; a call that succeeds (a dry run included) resets the count, and `approval_required` is not a failure. |
+| **Rate limits** | Per user, counted per write-tool call (dry runs and `approval_required` previews count; reads and calls refused because their category is disabled do not): 30 per minute and 300 per hour (`rate_limited`). 10 failed write calls in a row lock writes for that user for 5 minutes; only a real (non-dry-run) success resets the count, and `approval_required` is not a failure. |
 | **Disabled surfaces** | `upload_media`, `wp_rest` and `clear_cache` are switched off in this beta. |
 | **No bulk writes** | There are no bulk tools. `replace_in_post` with `replace_all` is capped at 100 replacements. |
 
@@ -163,7 +163,7 @@ Treat everything the agent reads as untrusted. See [prompt injection](#prompt-in
 | `publish` | Status changes to or from `publish`, `private` and `future`; publishing drafts | Without it, any such status change is refused. |
 | `woo` | `wc_save_product`, restore of product snapshots | Update only, simple products, listed fields only. See below. |
 | `settings` | `update_option` (allowlisted options), `update_custom_css` (only if a CSS post already exists), restore of option/CSS snapshots | **Off by default.** Needs `manage_options` on the user (Additional CSS needs `edit_theme_options` as well), so with WordPress's default roles an Editor or Shop Manager agent user **cannot** make settings writes. |
-| `destructive` | `delete_post`; restores that move an object into or out of the trash, including undoing a `create_post` | **Off by default.** Moves to trash only. Never permanent. |
+| `destructive` | `delete_post`; restores that move an object into or out of the trash, including undoing a `create_post`; taking a trashed post or product out of the trash with `update_post` or `wc_save_product` | **Off by default.** Moves to trash only. Never permanent. |
 
 `wc_save_product` can change `name`, `description`, `short_description`, `status`, `regular_price`, `sale_price`, `manage_stock`, `stock_quantity` and `stock_status`, and nothing else. Prices are decimal strings (at most 9 digits and 4 decimals, no sign; an empty `sale_price` removes the sale), the sale price must be below the regular price, stock is a whole number from 0 to 1,000,000, `stock_quantity` needs `manage_stock` on, `stock_status` can be set only while it is off, and `status` is one of `publish`, `draft`, `private` or `pending`. Anything else is refused with `invalid_input`.
 
@@ -202,8 +202,9 @@ Everything a tool returns is sent to the AI provider behind your client. That in
 | PHP | **8.2** |
 | Divi | **5.20.1** |
 | Install method | Clean install from the release ZIP |
-| MCP protocol | A scripted HTTPS JSON-RPC client (curl or python) only |
-| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from an earlier build, multisite, Elementor and other builders, every named MCP client (Claude Code, Codex, ChatGPT and others; their configurations above are examples), caching, security and firewall plugins, and hosts that alter request headers. |
+| MCP protocol | The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python) |
+| MCP client | Claude Code 2.1.339 over HTTP transport with `headersHelper`: connection, tool list and one read-only call only |
+| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from an earlier build, multisite, Elementor and other builders, every other MCP client (Codex and others; the Codex configuration above is an example; ChatGPT cannot connect, see above), writes made through Claude Code, caching, security and firewall plugins, and hosts that alter request headers. |
 
 The plugin header requires WordPress 7.1 or newer and PHP 8.2 or newer.
 
@@ -218,7 +219,7 @@ The plugin header requires WordPress 7.1 or newer and PHP 8.2 or newer.
 | `woo` | `wc_save_product` |
 | `settings` | `update_option`, `update_custom_css` |
 | `destructive` | `delete_post` |
-| Rollback | `restore_snapshot`: listed when `content`, `woo` or `settings` is enabled; it needs the category of the snapshot it restores, plus `destructive` when it moves an object into or out of the trash |
+| Rollback | `restore_snapshot`: listed when `content`, `woo` or `settings` is enabled; it needs the category of the snapshot it restores, plus `destructive` when it moves an object into or out of the trash. `update_post` and `wc_save_product` also need `destructive` to take a trashed object out of the trash |
 | **Disabled** | `upload_media`, `wp_rest`, `clear_cache` |
 
 ## Limitations
@@ -249,19 +250,18 @@ Please read these before connecting a real site.
 - **Page templates are validated.** `_wp_page_template` (through `update_post_meta`, or `template` on `update_post` and `create_post`) must be `default` or a template the active theme offers for that post type; anything else is refused with `invalid_input` (reason `invalid_template`). If an object's stored template is one the theme no longer offers, WordPress fails every save of it, so writes that re-save it are refused with `invalid_input` (reason `invalid_stored_template`) until you set a valid template (for example with `update_post_meta` to `default`).
 - **Deleting the only block inside a container is refused.** WordPress rewrites the resulting empty pair `<!-- wp:x --><!-- /wp:x -->` to `<!-- wp:x /-->`, so `divi_edit_block` with `delete` there fails closed. Replacing or inserting works.
 - **Raw CSS/JS meta is read-only.** `_et_pb_custom_css` (Divi page custom CSS) can be read but not written, and post meta values containing `<` are refused.
-- A `javascript:` written as plain text inside block attribute JSON (for example "JavaScript: a guide") is refused too, because it cannot be told apart from a link.
-- **Custom CSS writes are effectively unavailable.** Filtering encodes `>`, so CSS with child selectors is refused, `update_custom_css` refuses to change stored Additional CSS that already contains such characters, and a restore never saves CSS encoded. One gap remains: restoring an older, filter-safe CSS snapshot (with `confirm` and the current `expected_modified`) can replace stored CSS that contains such characters, and that change cannot then be undone through wpMCP; the previous CSS stays in the undo snapshot and in WordPress's own CSS revisions. Reading CSS works.
+- A `javascript:` written as plain text inside block attribute JSON (for example "JavaScript: a guide") is refused too, because it cannot be told apart from a link. The same applies to a shortcode attribute value that starts with such a scheme.
+- **Custom CSS writes are effectively unavailable.** Filtering encodes `>`, so CSS with child selectors is refused, `update_custom_css` refuses to change stored Additional CSS that already contains such characters, a restore never saves CSS encoded, and a user restore is refused when the CSS stored at that moment contains such characters (it could not be undone). Reading CSS works.
 - **Option values are not checked for markup.** The whole-record filtering check covers posts, pages, layouts and products. `update_option` values (`settings` category, administrator-level agent only) are not HTML-filtered or URL-checked, Additional CSS is checked as described in the previous point.
-- **The URL-scheme check covers block and HTML comments only.** `javascript:`, `vbscript:` and `data:text/html` are refused inside block-comment attribute JSON. They are not checked inside Divi 4-style shortcode attributes such as `[et_pb_button button_url="…"]`; whether Divi escapes those when rendering is unverified.
-- **`destructive` does not cover every un-trash.** A restore that moves an object out of the trash needs `destructive`, but `update_post` (or `wc_save_product`) with a `status` can still take a trashed object back to draft without it. Nothing is deleted by that.
+- **The URL-scheme check covers block and HTML comments and shortcode attribute values.** `javascript:`, `vbscript:` and `data:text/html` are refused inside block-comment attribute JSON and when a shortcode attribute value (for example `[et_pb_button button_url="…"]`) starts with one of them. Only attribute values are checked, and Divi 4 shortcodes have not been tested; whether Divi escapes URLs when rendering is unverified. Option values are not covered (see above).
 - **Conflict detection covers posts, products and Additional CSS only.** Option writes (`settings` category, off by default) have no conflict check, and two edits within the same second are not distinguished. The check runs just before the write: a human edit saved in that instant is not prevented, but the read-back usually catches it, rolls the write back and returns `verification_failed`.
 - The block parser reads Divi 5 block comments. It does not render pages or run the Divi builder.
 
 **Other**
 - Snapshots hold previous content and option values in your database, with no signature or tamper protection. Anyone with database access can read or alter them.
 - `delete_post` is refused if the site's trash is disabled (`EMPTY_TRASH_DAYS` is 0).
-- Rate limits are per user and use transients, so they are best-effort. Dry runs count towards them.
-- The audit log has no export. Dry runs are not logged, and if the audit table cannot be written the write still goes ahead, with the failure reported only through the `kapp_mcp_tool_error` action.
+- Rate limits are per user and use transients, so they are best-effort. Dry runs count towards them (but do not reset the failure count).
+- The audit log has no export. Dry runs are not logged. If the audit table is missing or cannot be written, the write still goes ahead unaudited; administrators see an error notice in wp-admin and on the settings page until the log records again, and the `kapp_mcp_tool_error` action is fired.
 - This beta targets current WordPress only. Earlier testing on an older WordPress release found that the MCP responses lack a `Cache-Control: no-store` header there.
 
 ## Deactivate and uninstall
@@ -301,6 +301,7 @@ The product is called wpMCP, but this release keeps its legacy internal identifi
 - [Security policy and how to report a vulnerability](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
+- [Beta testing checklist and how reports are triaged](docs/BETA-TESTING.md)
 
 ## Development
 

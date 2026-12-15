@@ -93,7 +93,7 @@ These small, self-contained tasks come from the parked low-severity, non-securit
 1. **Export the audit log.** The audit log (last 50 entries on the settings page, up to 5,000 stored) has no export. Add an administrator-only (`manage_options`, nonce) download as JSON or CSV, with tests. It must not add an MCP tool or any value that the log does not already hold. *Skills: PHP, WordPress admin.*
 2. **Show an admin notice when the audit table cannot be written.** Today, if the audit table is not writable the write still proceeds and the failure is reported only through the `kapp_mcp_tool_error` action. Add a visible admin notice (no change to what is written or refused), with a test. *Skills: PHP, WordPress admin.*
 3. **Mark the disabled `wp_rest` tool correctly.** It only does GET and HEAD but is not marked `readOnlyHint`. Fix the annotation and add a test that checks it. The tool stays disabled. *Skills: PHP.*
-4. **Try another MCP client and write the setup guide.** Check whether a client other than those in the README (for example ChatGPT, Cursor or Claude Desktop) can connect with an Application Password header, and document the exact configuration shape (placeholder secrets only) or the reason it can't. *Skills: any MCP client, docs.*
+4. **Try another MCP client and write the setup guide.** Check whether a client other than those in the README (for example Cursor or Claude Desktop; ChatGPT currently supports only OAuth or no authentication, so it cannot connect) can connect with an Application Password header, and document the exact configuration shape (placeholder secrets only) or the reason it can't. *Skills: any MCP client, docs.*
 
 ## Licence
 

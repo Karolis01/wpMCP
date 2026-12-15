@@ -10,7 +10,9 @@
  * for non-PII price/stock/status fields, the snapshot ID, the result code and
  * the rollback result. Retention: newest 5000 rows and at most 90 days. The
  * table is not reachable through any MCP tool; Settings → KAPP MCP shows the
- * newest 50 rows (escaped).
+ * newest 50 rows (escaped). If the table is missing or the last insert failed,
+ * wp-admin shows an error notice (warning only: writes are not refused, because
+ * snapshots, verification and the write policy do not depend on the audit log).
  *
  * Limits: per user, at most 30 write calls per 60 s and 300 per hour; 10
  * consecutive failed write calls lock that user's writes for 5 minutes. Counters
@@ -36,6 +38,9 @@ class Kapp_MCP_Audit {
 
 	/** Current schema version. */
 	const DB_VERSION = '1';
+
+	/** Option set (to a Unix time) while the last audit insert failed; cleared by the next success. */
+	const FAILED_OPTION = 'kapp_mcp_audit_failed';
 
 	/** Rows kept. */
 	const KEEP_ROWS = 5000;
@@ -117,8 +122,38 @@ class Kapp_MCP_Audit {
   KEY created_gmt (created_gmt)
 ) {$collate};"
 		);
+		if ( ! self::table_exists() ) {
+			return false; // Not created (for example no CREATE privilege): leave the version unset so the next call retries.
+		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 		return true;
+	}
+
+	/**
+	 * Whether the audit table exists now (true when this $wpdb cannot tell).
+	 *
+	 * @return bool
+	 */
+	private static function table_exists() {
+		global $wpdb;
+		$table = self::table();
+		if ( '' === $table || ! method_exists( $wpdb, 'get_var' ) || ! method_exists( $wpdb, 'esc_like' ) ) {
+			return true;
+		}
+		return $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- internal audit table, no cache layer.
+	}
+
+	/**
+	 * Audit problem for the admin warning: '' (none), 'missing' (no table) or
+	 * 'insert_failed' (the last insert failed). Warning only; writes are not refused.
+	 *
+	 * @return string
+	 */
+	public static function problem() {
+		if ( '' !== self::table() && ! self::table_exists() ) {
+			return 'missing';
+		}
+		return get_option( self::FAILED_OPTION ) ? 'insert_failed' : '';
 	}
 
 	// ---- Recording ----
@@ -249,8 +284,15 @@ class Kapp_MCP_Audit {
 			array( '%s', '%d', '%s', '%s', '%s' )
 		);
 		if ( ! $ok ) {
+			update_option( self::FAILED_OPTION, self::now(), false );
+			if ( ! self::table_exists() ) {
+				delete_option( self::DB_VERSION_OPTION ); // Retry creating the table on the next write.
+			}
 			do_action( 'kapp_mcp_tool_error', 'audit', 'insert failed' );
 			return false;
+		}
+		if ( get_option( self::FAILED_OPTION ) ) {
+			delete_option( self::FAILED_OPTION );
 		}
 		self::prune();
 		return true;
@@ -333,8 +375,8 @@ class Kapp_MCP_Audit {
 		$user   = (int) get_current_user_id();
 		$limits = self::limits();
 		$now    = self::now();
-		$lock   = get_transient( self::key( 'lock', $user ) );
-		if ( is_int( $lock ) && $lock > $now ) {
+		$lock   = (int) get_transient( self::key( 'lock', $user ) ); // A scalar transient comes back as a string without an object cache.
+		if ( $lock > $now ) {
 			return Kapp_MCP_Policy::error(
 				'rate_limited',
 				'Writes are locked for this user after repeated failures. Try again later.',
@@ -364,14 +406,18 @@ class Kapp_MCP_Audit {
 	}
 
 	/**
-	 * Track consecutive failures; approval requests are not failures.
+	 * Track consecutive failures; approval requests are not failures. Only a
+	 * real (non-dry-run) success resets the count: a dry run writes nothing.
 	 *
-	 * @param mixed $res Tool result or WP_Error.
+	 * @param mixed $res  Tool result or WP_Error.
+	 * @param array $args Tool arguments.
 	 */
-	public static function after_write( $res ) {
+	public static function after_write( $res, $args = array() ) {
 		$user = (int) get_current_user_id();
 		if ( ! is_wp_error( $res ) ) {
-			delete_transient( self::key( 'fail', $user ) );
+			if ( empty( $args['dry_run'] ) ) {
+				delete_transient( self::key( 'fail', $user ) );
+			}
 			return;
 		}
 		if ( in_array( $res->get_error_code(), array( 'approval_required', 'rate_limited' ), true ) ) {
@@ -419,7 +465,7 @@ class Kapp_MCP_Audit {
 			// RC F-E: rate-limit, lockout and notice transients (kapp_mcp_*_<user id>) of every user.
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_kapp_mcp_' ) . '%', $wpdb->esc_like( '_transient_timeout_kapp_mcp_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup of this plugin's own transients.
 		}
-		foreach ( array( Kapp_MCP_Guard::POLICY_OPTION, Kapp_MCP_Guard::AGENT_OPTION, self::DB_VERSION_OPTION ) as $option ) {
+		foreach ( array( Kapp_MCP_Guard::POLICY_OPTION, Kapp_MCP_Guard::AGENT_OPTION, self::DB_VERSION_OPTION, self::FAILED_OPTION ) as $option ) {
 			delete_option( $option );
 		}
 		return array( 'snapshots' => $deleted );

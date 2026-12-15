@@ -560,10 +560,10 @@ class Kapp_MCP_Guard {
 					)
 				);
 			}
-			if ( self::comment_has_bad_url( $value ) ) {
+			if ( self::comment_has_bad_url( $value ) || self::shortcode_has_bad_url( $value ) ) {
 				return Kapp_MCP_Policy::error(
 					'invalid_input',
-					'Not saved: a block or HTML comment in this value contains a javascript:, vbscript: or data:text/html URL. These are never accepted through KAPP.',
+					'Not saved: a block, HTML comment or shortcode attribute in this value contains a javascript:, vbscript: or data:text/html URL. These are never accepted through KAPP.',
 					array(
 						'field'  => self::field_name( $field ),
 						'reason' => 'unsafe_url_scheme',
@@ -713,6 +713,35 @@ class Kapp_MCP_Guard {
 		foreach ( $m[1] as $comment ) {
 			if ( preg_match( self::BAD_URL_RE, self::normalise_url_text( $comment ) ) ) {
 				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a shortcode attribute value (Divi 4 stores buttons and links as
+	 * shortcodes, which kses does not inspect) STARTS with javascript:,
+	 * vbscript: or data:text/html after the same normalisation as comments
+	 * (v0.2.0-beta.2 N-1). Only attribute values are checked, so prose and
+	 * shortcode content that merely mention a scheme pass.
+	 *
+	 * @param string $value Value.
+	 * @return bool
+	 */
+	public static function shortcode_has_bad_url( $value ) {
+		$end = is_string( $value ) ? strrpos( $value, ']' ) : false;
+		if ( false === $end ) {
+			return false;
+		}
+		// Cut at the last "]" so every "[" has a closing bracket and the scan stays linear.
+		preg_match_all( '/\[[A-Za-z][\w-]*\s[^\]]*\]/', substr( $value, 0, $end + 1 ), $tags );
+		foreach ( $tags[0] as $tag ) {
+			preg_match_all( '/[A-Za-z_][\w:-]*\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'\]]+))/', $tag, $attrs, PREG_SET_ORDER );
+			foreach ( $attrs as $attr ) {
+				$text = implode( '', array_slice( $attr, 1 ) );
+				if ( preg_match( '/^(?:javascript:|vbscript:|data:text\/html)/', self::normalise_url_text( $text ) ) ) {
+					return true;
+				}
 			}
 		}
 		return false;

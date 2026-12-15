@@ -142,7 +142,7 @@ class Kapp_MCP_Tools {
 			$res     = true === $limited ? self::execute( $name, $tool, $args ) : $limited;
 		}
 		if ( $attempt ) {
-			Kapp_MCP_Audit::after_write( $res );
+			Kapp_MCP_Audit::after_write( $res, $args );
 		}
 		if ( $write && empty( $args['dry_run'] ) ) {
 			Kapp_MCP_Audit::record( $name, $category, $args, $res );
@@ -478,7 +478,7 @@ class Kapp_MCP_Tools {
 			),
 
 			'update_post'       => self::tool(
-				'Update fields of a post/page/layout. Only fields you pass change. Needs expected_modified. Status changes need confirm=true (publish/private also the publish category). Snapshot taken first (write refused if it fails), result verified and rolled back on mismatch; invalid block markup and content kses would change are refused.',
+				'Update fields of a post/page/layout. Only fields you pass change. Needs expected_modified. Status changes need confirm=true (publish/private also the publish category; taking a post out of the trash needs the destructive category). Snapshot taken first (write refused if it fails), result verified and rolled back on mismatch; invalid block markup and content kses would change are refused.',
 				array_merge(
 					array(
 						'id'       => self::id(),
@@ -1112,6 +1112,16 @@ class Kapp_MCP_Tools {
 			$gate = Kapp_MCP_Guard::publish_gate( $p->post_type, $id );
 			if ( is_wp_error( $gate ) ) {
 				return $gate;
+			}
+		}
+		// v0.2.0-beta.2 N-3: taking a post out of the trash needs the destructive category, as restore_snapshot does.
+		if ( $status_change && 'trash' === $p->post_status ) {
+			if ( ! Kapp_MCP_Guard::allows( 'destructive' ) ) {
+				return Kapp_MCP_Guard::category_refusal( 'destructive' );
+			}
+			$can = Kapp_MCP_Guard::need( 'delete_post', $id );
+			if ( is_wp_error( $can ) ) {
+				return $can;
 			}
 		}
 		if ( isset( $a['template'] ) ) {

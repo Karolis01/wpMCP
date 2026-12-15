@@ -1,0 +1,73 @@
+name: Beta test report
+description: Results from the beta-tester checklist (docs/BETA-TESTING.md), including "everything worked".
+title: "[beta report] "
+labels: ["beta-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Follow [docs/BETA-TESTING.md](https://github.com/Karolis01/wpMCP/blob/main/docs/BETA-TESTING.md) on a **staging** site.
+        **Security problems go through [private vulnerability reporting](https://github.com/Karolis01/wpMCP/security/advisories/new), not here.**
+        Never paste credentials, customer data or real site URLs.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I tested on a staging copy, not a live site.
+          required: true
+        - label: This report contains no security vulnerability, credentials, customer data or real site URLs.
+          required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: wpMCP, WordPress, PHP, WooCommerce (if any), Divi (if any), hosting type.
+      placeholder: "wpMCP 0.2.0-beta.1, WordPress 7.1.5, PHP 8.2, WooCommerce 11.3.1, Divi 5.20.1, managed host"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and exact version
+      placeholder: "Claude Code 2.1.339"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 1. Install and checksum
+      options: ["Pass", "Fail", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: readonly
+    attributes:
+      label: 2. Read-only test (connect, list tools, read calls; write tools absent)
+      options: ["Pass", "Fail", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: write
+    attributes:
+      label: 3. One supervised write (dry_run preview, then the real write)
+      options: ["Pass", "Fail", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: rollback
+    attributes:
+      label: 4. Rollback (restore_snapshot) restored the object exactly
+      options: ["Pass", "Fail", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: cleanup
+    attributes:
+      label: 5. Revoke and uninstall
+      options: ["Pass", "Fail", "Not tried"]
+  - type: textarea
+    id: details
+    attributes:
+      label: Details for any Fail, and anything surprising
+      description: Tool names, error codes and reasons, redacted output.

@@ -48,4 +48,5 @@ add_action( 'init', array( 'Kapp_MCP_Snapshots', 'register' ) );
 add_action( 'rest_api_init', array( 'Kapp_MCP_Server', 'register_routes' ) );
 add_action( 'admin_menu', array( 'Kapp_MCP_Admin', 'register' ) );
 add_action( 'admin_init', array( 'Kapp_MCP_Admin', 'admin_init' ) );
+add_action( 'admin_notices', array( 'Kapp_MCP_Admin', 'audit_notice' ) );
 add_action( 'admin_post_kapp_mcp_save_settings', array( 'Kapp_MCP_Admin', 'save' ) );

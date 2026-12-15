@@ -1,0 +1,45 @@
+name: WooCommerce
+description: A problem with the WooCommerce tools (wc_list_products, wc_get_product, wc_save_product) or a product rollback.
+title: "[woo] "
+labels: ["woocommerce"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        wpMCP supports **simple products, update only** (name, descriptions, status, prices, stock). Orders, customers, variable products and product creation are out of scope for this beta.
+
+        **Do not post a security vulnerability here.** Use [private vulnerability reporting](https://github.com/Karolis01/wpMCP/security/advisories/new).
+        Never paste credentials, order or customer data, or real store URLs.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I removed credentials, customer and order data, and real store URLs from everything below.
+          required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "wpMCP 0.2.0-beta.1, WordPress 7.1.5, WooCommerce 11.3.1, PHP 8.2"
+    validations:
+      required: true
+  - type: input
+    id: product_type
+    attributes:
+      label: Product type and relevant settings
+      placeholder: "simple product, manage_stock on, sale price set"
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Tool name, the fields you sent (values may be fake), the result or error code, and whether a dry_run preview matched the real write.
+    validations:
+      required: true
+  - type: textarea
+    id: rollback
+    attributes:
+      label: Rollback
+      description: If you restored the snapshot, did price, stock and status come back exactly (including in the product list and lookup table)?

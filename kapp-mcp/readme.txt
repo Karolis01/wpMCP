@@ -50,7 +50,7 @@ wpMCP is not affiliated with or endorsed by WordPress, the WordPress Foundation 
 2. Create a dedicated user with the **Editor** or **Shop Manager** role.
 3. Go to **Settings → KAPP MCP**, choose that user as the agent user and save. Leave all write categories off. Until an agent user is designated, every MCP request is refused.
 4. Create an Application Password for that user under **Users → (agent user) → Edit**.
-5. Configure your MCP client with the endpoint shown on the settings page and an `Authorization` header built from the Application Password, kept in your OS keychain or a secret manager rather than your shell profile. See the project README for Claude Code and Codex configuration examples (untested).
+5. Configure your MCP client with the endpoint shown on the settings page and an `Authorization` header built from the Application Password, kept in your OS keychain or a secret manager rather than your shell profile. See the project README for client configuration: Claude Code (tested for connection and a read-only call) and Codex (configuration example, untested).
 
 == Security ==
 
@@ -72,7 +72,7 @@ Supported writes take a snapshot first and can be restored with `restore_snapsho
 
 = Which clients work? =
 
-The MCP protocol has been tested only with a scripted HTTPS JSON-RPC client. The Claude Code, Codex and ChatGPT configurations in the README are examples and are untested.
+Claude Code 2.1.339 over HTTP with `headersHelper` was tested for connection, tool list and one read-only call only. The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client. The Codex configuration in the README is an untested example. ChatGPT's custom MCP connectors currently offer only OAuth or no authentication, so ChatGPT cannot connect to wpMCP, which requires an Application Password.
 
 = Does it work with Divi 5? =
 
@@ -87,6 +87,16 @@ Deactivating removes nothing. Deleting the plugin removes its snapshots, audit l
 Privately, through GitHub private vulnerability reporting: https://github.com/Karolis01/wpMCP/security/advisories/new . Public issues (https://github.com/Karolis01/wpMCP/issues) are only for non-sensitive reports.
 
 == Changelog ==
+
+= Unreleased (planned 0.2.0-beta.2) =
+* An administrator now sees a warning when the audit log is not recording (missing table or failed insert). Writes are not refused.
+* Only a real (non-dry-run) write resets the consecutive-failure counter.
+* The 5-minute write lockout after 10 consecutive failures now also applies on sites without a persistent object cache (it was not enforced there).
+* Taking a trashed post or product out of the trash with `update_post` or `wc_save_product` needs the `destructive` category.
+* Shortcode attribute values that start with `javascript:`, `vbscript:` or `data:text/html` are refused.
+* A user restore of a Custom CSS snapshot is refused when the currently stored CSS would be changed by WordPress filtering.
+* A PHP error inside the WooCommerce save now triggers the automatic rollback.
+* Readme: corrected which MCP client was tested.
 
 = 0.2.0-beta.1 =
 * Read-only by default; opt-in write categories.

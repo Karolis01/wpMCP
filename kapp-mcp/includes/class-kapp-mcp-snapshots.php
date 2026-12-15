@@ -891,10 +891,12 @@ class Kapp_MCP_Snapshots {
 			case 'css':
 				// The restore re-saves through the HTML filter: CSS it would change (for example
 				// a > selector) is refused instead of being stored encoded (final review G-1).
-				if ( is_wp_error( Kapp_MCP_Guard::kses_check( array( 'post_content' => (string) $d['css'] ) ) ) ) {
+				// A user restore also checks the CURRENT CSS: overwriting unstable admin CSS could never be undone (G1-R1).
+				$css_now = $user && function_exists( 'wp_get_custom_css_post' ) ? wp_get_custom_css_post( (string) $d['stylesheet'] ) : null;
+				if ( is_wp_error( Kapp_MCP_Guard::kses_check( array( 'post_content' => (string) $d['css'] ) ) ) || ( $css_now && is_wp_error( Kapp_MCP_Guard::kses_check( array( 'post_content' => (string) $css_now->post_content ) ) ) ) ) {
 					return Kapp_MCP_Policy::error(
 						'invalid_input',
-						'Not restored: this Additional CSS contains characters the site\'s HTML filter (kses) would change (for example >). Restore it in Appearance → Customize → Additional CSS instead. Nothing was written.',
+						'Not restored: the Additional CSS (the snapshot or the one stored now) contains characters the site\'s HTML filter (kses) would change (for example >), so the restore could not be undone. Restore it in Appearance → Customize → Additional CSS instead. Nothing was written.',
 						array(
 							'field'  => 'css',
 							'reason' => 'kses_would_alter_existing',

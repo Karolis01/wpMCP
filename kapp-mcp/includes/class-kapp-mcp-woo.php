@@ -327,8 +327,8 @@ class Kapp_MCP_Woo {
 		}
 		try {
 			$id = $p->save();
-		} catch ( Exception $e ) {
-			$id = 0; // Reported as write_failed, so the caller rolls back whatever was stored.
+		} catch ( Throwable $e ) {
+			$id = 0; // Reported as write_failed (also for a PHP Error), so the caller rolls back whatever was stored.
 		}
 		if ( ! $id ) {
 			return Kapp_MCP_Policy::error( 'write_failed', 'The product could not be saved.' );
@@ -474,6 +474,16 @@ class Kapp_MCP_Woo {
 			$gate = Kapp_MCP_Guard::publish_gate( 'product', $id );
 			if ( is_wp_error( $gate ) ) {
 				return $gate;
+			}
+		}
+		// v0.2.0-beta.2 N-3: taking a product out of the trash needs the destructive category, as restore_snapshot does.
+		if ( $status_change && 'trash' === $current['status'] ) {
+			if ( ! Kapp_MCP_Guard::allows( 'destructive' ) ) {
+				return Kapp_MCP_Guard::category_refusal( 'destructive' );
+			}
+			$can = Kapp_MCP_Guard::need( 'delete_post', $id );
+			if ( is_wp_error( $can ) ) {
+				return $can;
 			}
 		}
 		// v0.2 H-1: the product save re-filters the whole stored record.

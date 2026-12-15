@@ -1,0 +1,56 @@
+name: Divi compatibility
+description: A Divi layout, module or Theme Builder template that wpMCP reads, edits or restores incorrectly.
+title: "[divi] "
+labels: ["divi-compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only Divi 5.20.1 has been exercised so far, so reports from other Divi versions are especially useful.
+
+        **Do not post a security vulnerability here.** Use [private vulnerability reporting](https://github.com/Karolis01/wpMCP/security/advisories/new).
+        Never paste credentials, licence keys, customer data or real site URLs. Use a staging copy and redact block markup that contains private text.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I removed credentials, licence keys, customer data and real site URLs from everything below.
+          required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: wpMCP, WordPress, PHP, Divi (theme or plugin, and its version), WooCommerce if active.
+      placeholder: "wpMCP 0.2.0-beta.1, WordPress 7.1.5, PHP 8.2, Divi 5.20.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Reading a layout (divi_outline, divi_get_block, divi_find_blocks)
+        - Validation (divi_validate)
+        - Theme Builder (divi_theme_builder)
+        - Editing a block (divi_edit_block)
+        - A write refused that I expected to work
+        - Rollback (restore_snapshot) did not restore the page exactly
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: module
+    attributes:
+      label: Module or block involved
+      description: Module name(s) and, if possible, a minimal redacted copy of the block markup (from divi_get_block or the code view).
+      render: text
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the tool name, the error code and reason (for example `invalid_input` / `kses_would_alter_existing`), and how the page looked in the Visual Builder and on the front end.
+    validations:
+      required: true

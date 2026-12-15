@@ -2,6 +2,27 @@
 
 All notable changes to wpMCP are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — planned 0.2.0-beta.2
+
+Small maintenance fixes found in the security reviews of 0.2.0-beta.1. Each one tightens a check or makes a silent failure visible; none loosens the write policy. The plugin header and readme still say 0.2.0-beta.1 until the release.
+
+### Fixed
+
+- **Audit log failures are visible.** If the audit table is missing or the last insert failed, administrators see an error notice in wp-admin and on *Settings → KAPP MCP*. Writes are not refused; snapshots, verification and the write policy do not depend on the audit log. The table schema version is now recorded only when the table exists, so a failed creation is retried on the next write or admin page load.
+- **Dry runs no longer reset the failure counter.** Only a real (non-dry-run) success resets the count of consecutive failed write calls, so refused writes interleaved with dry runs reach the 10-failure lockout.
+- **The 5-minute write lockout now works on sites without a persistent object cache.** WordPress returns a stored integer transient as a string there, and the lockout check required an integer, so the lockout after 10 consecutive failures was never applied. The per-minute and per-hour limits were not affected. Found by the new fixture check; the unit suite's fake WordPress had hidden it.
+- **Taking a post or product out of the trash needs `destructive`.** `update_post` and `wc_save_product` with a `status` on a trashed object are refused (`forbidden`, reason `write_disabled`, category `destructive`) unless that category is enabled and the user may delete the object, matching `restore_snapshot`. Nothing is written when refused, dry runs included.
+- **Unsafe URLs in shortcode attributes are refused.** A shortcode attribute value that starts with `javascript:`, `vbscript:` or `data:text/html` (after the same normalisation as for block comments), for example `[et_pb_button button_url="javascript:…"]`, is refused with `unsafe_url_scheme`. Only attribute values are checked.
+- **CSS restore checks the current CSS.** A user restore of an Additional CSS snapshot is refused (`kses_would_alter_existing`) when the CSS stored at that moment is one WordPress filtering would change, because overwriting it could not be undone.
+- **WooCommerce save rolls back on PHP errors.** `wc_save_product` now treats a PHP `Error` thrown inside the WooCommerce save like any failed save: `write_failed` and the automatic rollback.
+
+### Documentation
+
+- `kapp-mcp/readme.txt` and the README tested matrix now state accurately that Claude Code 2.1.339 was tested for connection, tool list and one read-only call only; the full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client; the Codex configuration remains an untested example.
+- README Limitations updated for the fixes above.
+- ChatGPT is documented as not supported: OpenAI's custom MCP connectors offer only OAuth or no authentication, and wpMCP requires an Application Password (HTTP Basic).
+- New issue forms (Divi compatibility, WooCommerce, documentation, beta test report) and a beta-testing checklist with the triage order (`docs/BETA-TESTING.md`).
+
 ## 0.2.0-beta.1 — 2026-12-15
 
 **First public beta, for supervised use only.** Test on staging first and keep independent backups. See the [release notes](docs/RELEASE-NOTES-v0.2.0-beta.1.md). An earlier 0.1.0 was an unreleased internal prototype; there is no upgrade path from it.
