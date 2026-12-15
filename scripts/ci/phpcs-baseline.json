@@ -1,0 +1,863 @@
+{
+    "_comment": "PHPCS baseline v2. Existing violations are preserved (the plugin is not reformatted for coding style). CI fails on violations, annotation-hidden security violations and gating suppression annotations not listed here. Regenerate only after maintainer review: scripts/ci/phpcs.sh --update-baseline.",
+    "format": 2,
+    "fingerprint": "file + sniff source + message + context (sha1[0:12] of the whitespace-normalised source line); line numbers excluded",
+    "totals": {
+        "all": {
+            "ERROR": 60,
+            "WARNING": 28
+        },
+        "security": {
+            "ERROR": 0,
+            "WARNING": 0
+        },
+        "compat": {
+            "ERROR": 0,
+            "WARNING": 0
+        },
+        "wpcs-other": {
+            "ERROR": 60,
+            "WARNING": 28
+        }
+    },
+    "entries": [
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Commenting.DocComment.MissingShort",
+            "message": "Missing short description in doc comment",
+            "context": "3e409f60925a",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 2 spaces but found 1 space",
+            "context": "c005ae5d33fd",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 3 spaces but found 1 space",
+            "context": "32f61bd2b9b9",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 3 spaces but found 1 space",
+            "context": "7a212cce745f",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 4 spaces but found 2 spaces",
+            "context": "abe0c69184f1",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 5 spaces but found 4 spaces",
+            "context": "1609f99df03e",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 7 spaces but found 5 spaces",
+            "context": "827766d81420",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.ClassComment.Missing",
+            "message": "Missing doc comment for class Kapp_MCP_Blocks",
+            "context": "c6885a3c5afd",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FileComment.MissingPackageTag",
+            "message": "Missing @package tag in file comment",
+            "context": "e5c3be79eca7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function excerpt()",
+            "context": "7da097cdb21c",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function flatten()",
+            "context": "a59391251757",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function group()",
+            "context": "f70cb46b7cb8",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$attrs\" missing",
+            "context": "a92e0fca2c87",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$content\" missing",
+            "context": "3e409f60925a",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$max_depth\" missing",
+            "context": "3c37155c3735",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$parsed\" missing",
+            "context": "3c37155c3735",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$parsed\" missing",
+            "context": "b0d8254eb955",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$path\" missing",
+            "context": "b0d8254eb955",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Squiz.PHP.DisallowSizeFunctionsInLoops.Found",
+            "message": "The use of count() inside a loop condition is not allowed; assign the return value to a variable and use the variable in the loop condition instead",
+            "context": "7d14761dac66",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-blocks.php",
+            "source": "Universal.NamingConventions.NoReservedKeywordParameterNames.listFound",
+            "message": "It is recommended not to use reserved keyword \"list\" as function parameter name. Found: $list",
+            "context": "da4ebcb60ca3",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 14 spaces but found 1 space",
+            "context": "11f4db7e5cdd",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 15 spaces but found 1 space",
+            "context": "8d234b94f789",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 15 spaces but found 2 spaces",
+            "context": "79605092a9a8",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 15 spaces but found 2 spaces",
+            "context": "d4c296c68e6a",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 15 spaces but found 2 spaces",
+            "context": "d5323139c22d",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 16 spaces but found 1 space",
+            "context": "e67629999d58",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 16 spaces but found 1 space",
+            "context": "fcbfc071b29f",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 6 spaces but found 1 space",
+            "context": "a0382074a6cd",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 6 spaces but found 1 space",
+            "context": "ff7af1bbf74c",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Generic.Formatting.MultipleStatementAlignment.NotSameWarning",
+            "message": "Equals sign not aligned with surrounding assignments; expected 7 spaces but found 1 space",
+            "context": "b316cf6f1dc1",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.ClassComment.Missing",
+            "message": "Missing doc comment for class Kapp_MCP_Divi",
+            "context": "53ca9e8a6d02",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FileComment.MissingPackageTag",
+            "message": "Missing @package tag in file comment",
+            "context": "e5c3be79eca7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function define()",
+            "context": "672b0230ed98",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function edit_block()",
+            "context": "22231587c26e",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function find_blocks()",
+            "context": "1b96deb937aa",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function get_block()",
+            "context": "253b9e0a83c4",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function outline()",
+            "context": "77878c2a83e5",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function theme_builder()",
+            "context": "892db9666ead",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function validate()",
+            "context": "c62593772fe5",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$post_id\" missing",
+            "context": "3e409f60925a",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.Commenting.FunctionComment.WrongStyle",
+            "message": "You must use \"/**\" style comments for a function comment",
+            "context": "4e6ab2007906",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.PHP.DisallowMultipleAssignments.Found",
+            "message": "Assignments must be the first block of code on a line",
+            "context": "301ddfb4087a",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.PHP.DisallowMultipleAssignments.Found",
+            "message": "Assignments must be the first block of code on a line",
+            "context": "355c5d445803",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Squiz.PHP.DisallowMultipleAssignments.Found",
+            "message": "Assignments must be the first block of code on a line",
+            "context": "c470cde27693",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "Universal.NamingConventions.NoReservedKeywordParameterNames.listFound",
+            "message": "It is recommended not to use reserved keyword \"list\" as function parameter name. Found: $list",
+            "context": "79605092a9a8",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound",
+            "message": "When a multi-item array is declared with explicit keys, each value should start on a new line.",
+            "context": "119778d57485",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound",
+            "message": "When a multi-item array is declared with explicit keys, each value should start on a new line.",
+            "context": "4548eec70ed6",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "WordPress.DB.SlowDBQuery.slow_db_query_meta_key",
+            "message": "Detected usage of meta_key, possible slow query.",
+            "context": "9c264adde365",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "WordPress.DB.SlowDBQuery.slow_db_query_meta_value",
+            "message": "Detected usage of meta_value, possible slow query.",
+            "context": "8cda3ee879f9",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-divi.php",
+            "source": "WordPress.WP.PostsPerPage.posts_per_page_posts_per_page",
+            "message": "Detected high pagination limit, `posts_per_page` is set to `200`",
+            "context": "225fd3d7afc0",
+            "category": "wpcs-other",
+            "count": 2
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.ClassComment.Missing",
+            "message": "Missing doc comment for class Kapp_MCP_Server",
+            "context": "62a82f5453f3",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.FileComment.MissingPackageTag",
+            "message": "Missing @package tag in file comment",
+            "context": "e5c3be79eca7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function endpoint_url()",
+            "context": "82abcec165e3",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function error()",
+            "context": "d3df6a78043f",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function handle()",
+            "context": "8477a74dfc9e",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function register_routes()",
+            "context": "13423a32fd13",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function respond()",
+            "context": "ed62f7fb18ae",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-server.php",
+            "source": "WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound",
+            "message": "When a multi-item array is declared with explicit keys, each value should start on a new line.",
+            "context": "d72bee7b011b",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.ClassComment.Missing",
+            "message": "Missing doc comment for class Kapp_MCP_Snapshots",
+            "context": "371cf455b826",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FileComment.MissingPackageTag",
+            "message": "Missing @package tag in file comment",
+            "context": "e5c3be79eca7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function list_snapshots()",
+            "context": "2f6443c35d79",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function register()",
+            "context": "2effe723b11b",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$key\" missing",
+            "context": "2fd851f69d5b",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$name\" missing",
+            "context": "ac54ecaca900",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$note\" missing",
+            "context": "2fd851f69d5b",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$note\" missing",
+            "context": "8a667aacbed7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$note\" missing",
+            "context": "ac54ecaca900",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$post_id\" missing",
+            "context": "2fd851f69d5b",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "Squiz.Commenting.FunctionComment.MissingParamTag",
+            "message": "Doc comment for parameter \"$post_id\" missing",
+            "context": "8a667aacbed7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "WordPress.DB.SlowDBQuery.slow_db_query_meta_query",
+            "message": "Detected usage of meta_query, possible slow query.",
+            "context": "eb767f0c1bf2",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode",
+            "message": "base64_decode() can be used to obfuscate code which is strongly discouraged. Please verify that the function is used for benign reasons.",
+            "context": "8510ddfecb49",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "source": "WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize",
+            "message": "unserialize() found. Serialized data has known vulnerability problems with Object Injection. JSON is generally a better approach for serializing data. See https://www.owasp.org/index.php/PHP_Object_Injection",
+            "context": "8510ddfecb49",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "source": "Squiz.Commenting.BlockComment.NoNewLine",
+            "message": "Block comment text must start on a new line",
+            "context": "0a1357a07f94",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "source": "Squiz.Commenting.BlockComment.NoNewLine",
+            "message": "Block comment text must start on a new line",
+            "context": "41470215b8ec",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "source": "Squiz.Commenting.BlockComment.NoNewLine",
+            "message": "Block comment text must start on a new line",
+            "context": "f63e41052226",
+            "category": "wpcs-other",
+            "count": 2
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "source": "WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound",
+            "message": "When a multi-item array is declared with explicit keys, each value should start on a new line.",
+            "context": "de4005699a75",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "source": "WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode",
+            "message": "base64_decode() can be used to obfuscate code which is strongly discouraged. Please verify that the function is used for benign reasons.",
+            "context": "c721d9a30d51",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "source": "WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents",
+            "message": "File operations should use WP_Filesystem methods instead of direct PHP filesystem calls. Found: file_put_contents().",
+            "context": "c42409b59c25",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "Squiz.Commenting.ClassComment.Missing",
+            "message": "Missing doc comment for class Kapp_MCP_Woo",
+            "context": "5f189aef62d3",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "Squiz.Commenting.FileComment.MissingPackageTag",
+            "message": "Missing @package tag in file comment",
+            "context": "e5c3be79eca7",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function define()",
+            "context": "672b0230ed98",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function get_product()",
+            "context": "23ef83f7051a",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function list_products()",
+            "context": "4b337293e8bb",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "Squiz.Commenting.FunctionComment.Missing",
+            "message": "Missing doc comment for function summary()",
+            "context": "12efb7af9cd8",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-woo.php",
+            "source": "WordPress.DB.SlowDBQuery.slow_db_query_tax_query",
+            "message": "Detected usage of tax_query, possible slow query.",
+            "context": "d2a0801ca7a5",
+            "category": "wpcs-other",
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/kapp-mcp.php",
+            "source": "Squiz.Commenting.FileComment.MissingPackageTag",
+            "message": "Missing @package tag in file comment",
+            "context": "e5c3be79eca7",
+            "category": "wpcs-other",
+            "count": 1
+        }
+    ],
+    "security_raw": [],
+    "annotations": [
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- internal audit table, no cache layer.",
+            "context": "364059b05fc6",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- internal audit table, no cache layer.",
+            "context": "38396b071219",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- internal audit table, no cache layer.",
+            "context": "7c64e5fdd7b8",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- internal audit table, no cache layer.",
+            "context": "f39549951b3e",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- internal audit table.",
+            "context": "60412628354b",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup of the internal audit table.",
+            "context": "2573ddad2f11",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup of this plugin's own transients.",
+            "context": "510491e5a536",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-audit.php",
+            "annotation": "phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup.",
+            "context": "96455b0b8b49",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-guard.php",
+            "annotation": "phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- core save filters listed in SAVE_FILTERS.",
+            "context": "4f7c34894e31",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-policy.php",
+            "annotation": "phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- resolver warnings are expected for missing records.",
+            "context": "45ffc9a85a3e",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "annotation": "phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- bounded internal retention query.",
+            "context": "1df5bbaa2323",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "annotation": "phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- bounded internal retention query.",
+            "context": "a0b89205a07d",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "annotation": "phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- internal snapshot payload, as in store().",
+            "context": "12079e367a40",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "annotation": "phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- internal snapshot payload; read back with allowed_classes stdClass only.",
+            "context": "793431ef5415",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "annotation": "phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- byte comparison only, never unserialized.",
+            "context": "130e60354da1",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-snapshots.php",
+            "annotation": "phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- hashed only, never unserialized.",
+            "context": "e6db7632295d",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "annotation": "phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- server-side detail for redacted client errors (C3).",
+            "context": "374bfa86e397",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "annotation": "phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- byte comparison only, never unserialized.",
+            "context": "3b9a3bb449b7",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/class-kapp-mcp-tools.php",
+            "annotation": "phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- pins the request to the validated address (DNS rebinding guard, C12).",
+            "context": "ccb18b77d02d",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/core/class-kapp-mcp-grants-store.php",
+            "annotation": "phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- E-1 contract: direct uncached reads/writes are mandatory; caching is forbidden here.",
+            "context": "5d10a6a0ce05",
+            "gating_reason": null,
+            "count": 1
+        },
+        {
+            "file": "kapp-mcp/includes/core/class-kapp-mcp-receipt-contract-v1.php",
+            "annotation": "phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Dependency-free strict encoding; no repair or substitution.",
+            "context": "3d72ff73c609",
+            "gating_reason": null,
+            "count": 1
+        }
+    ]
+}

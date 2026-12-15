@@ -1,0 +1,14 @@
+# Pinned container images. Single source of truth for every image the CI scripts run.
+# Format (pipe separated, one image per line):
+#   key|image reference (tag@index-digest)|licence|source|purpose
+# The digest is the multi-arch OCI image index digest (linux/amd64 + linux/arm64),
+# so the same reference works on GitHub's amd64 runners and on arm64 hosts. To bump:
+# pull the new tag, record `docker image inspect --format '{{index .RepoDigests 0}}'`,
+# and update the line here.
+php82|docker.io/library/php:8.2-cli-alpine@sha256:f6e1667c967874b9406afd8bab509b2500fd5085187703b07f7d27d6255d9c4e|PHP-3.01 (PHP); Alpine base packages under their own licences|https://hub.docker.com/_/php (https://github.com/docker-library/php)|PHP 8.2 lint, PHPCS runtime, unit tests, ZIP build
+composer|docker.io/library/composer:2.11.2@sha256:cd3a90dc5624c59a2f9ddf80dad08569f06416db31de519024f249d63bca554b|Composer and its Alpine/PHP base under their own upstream licences|https://hub.docker.com/_/composer (https://github.com/composer/docker)|Install locked dev tooling (plugins and scripts disabled)
+gitleaks|ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f|upstream licence|https://github.com/gitleaks/gitleaks (image label revision 83d9cd684c87d95d656c1458ef04895a7f1cbd8e)|Secret scan of git history and working tree
+actionlint|docker.io/rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667|upstream licence|https://github.com/rhysd/actionlint|GitHub Actions workflow lint
+wordpress|docker.io/library/wordpress:7.1.5-php8.2-apache@sha256:2786db67508e6571257ecd08b7aab47130f16b4cd7625ccd17abae5574d74114|GPL-2.0-or-later (WordPress); Debian/PHP/Apache base under their own licences|https://hub.docker.com/_/wordpress|WordPress 7.1.5 on PHP 8.2 for the runtime smoke
+wpcli|docker.io/library/wordpress:cli-2.12.0-php8.2@sha256:c3fb47a75d2f6845b197f3b4c081e3043fe936b20450e246d7c3bcc6731f9de3|GPL-2.0-or-later (WP-CLI); Alpine/PHP base under their own licences|https://hub.docker.com/_/wordpress|WP-CLI 2.12.0 for the runtime smoke
+mariadb|docker.io/library/mariadb:11.4.14@sha256:3142de550b6cd60c30636e2b260eb2f923fe10a5675e88dc86a8ea09eacda8c5|GPL-2.0 (MariaDB); base under its own licences|https://hub.docker.com/_/mariadb|MariaDB 11.4.14 for the runtime smoke

@@ -1,0 +1,88 @@
+# Public CI for wpMCP. It runs on the repository alone: no secrets, no private inputs,
+# no Divi (Divi is commercial software and is not part of public CI).
+#
+# What it claims: PHP 8.2, WordPress 7.1.5 and WooCommerce 11.3.1 only. Nothing else is tested here.
+#   php82      lint, coding standards (WPCS baseline), the PHP unit suites, and the reproducible
+#              release ZIP build with a contents check.
+#   wp-runtime the release ZIP on real WordPress 7.1.5 + WooCommerce 11.3.1 (PHP 8.2) in Docker:
+#              initialize, tools/list, read-only calls, writes refused by the default policy,
+#              plugin activation without fatals. The runner has no HTTPS, so the stack sets the
+#              plugin's development-only plain-HTTP opt-in (loopback peer only). See
+#              scripts/ci/wp-runtime-smoke.sh.
+# Tools run in containers pinned by digest (scripts/ci/images.lock). Actions are pinned by full
+# commit SHA with the release tag in a trailing comment.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  KAPP_CI_OUT: build/ci
+
+jobs:
+  php82:
+    name: PHP 8.2 - lint, phpcs, unit suites, release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PHP 8.2 lint
+        run: scripts/ci/lint.sh
+      - name: Composer install (locked dev tooling, plugins disabled)
+        run: scripts/ci/composer-install.sh
+      - name: PHPCS (WPCS + PHPCompatibilityWP, baseline-gated)
+        run: scripts/ci/phpcs.sh
+      - name: Unit suites (tests/run.php and tests/unit)
+        run: scripts/ci/unit-tests.sh
+      - name: Reproducible release ZIP (two builds byte-identical, contents checked)
+        run: scripts/build-release.sh dist
+      - name: Upload ZIP and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wpmcp-php82-${{ github.sha }}
+          path: |
+            dist/
+            build/ci/
+          retention-days: 14
+          if-no-files-found: warn
+
+  wp-runtime:
+    name: WordPress 7.1.5 + WooCommerce 11.3.1 runtime smoke (PHP 8.2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Runtime smoke (Docker; development-only HTTP opt-in on loopback)
+        env:
+          WPMCP_SMOKE_PROJECT: wpmcp-ci
+          WPMCP_SMOKE_PORT: "18080"
+        run: scripts/ci/wp-runtime-smoke.sh
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wpmcp-runtime-${{ github.sha }}
+          path: build/ci/
+          retention-days: 14
+          if-no-files-found: warn

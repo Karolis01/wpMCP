@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a non-sensitive problem. Security vulnerabilities go through private vulnerability reporting instead.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        wpMCP is a **beta for supervised use**. Thanks for reporting.
+
+        **Do not post a security vulnerability here.** Use [private vulnerability reporting](https://github.com/Karolis01/wpMCP/security/advisories/new).
+        Never paste credentials, Application Passwords, customer data or real site URLs. Redact logs.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I removed credentials, customer data and real site URLs from everything below.
+          required: true
+  - type: input
+    id: wpmcp_version
+    attributes:
+      label: wpMCP version
+      placeholder: "0.2.0-beta.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: WordPress, WooCommerce, PHP and Divi versions
+      placeholder: "WordPress 7.1.5, WooCommerce 11.3.1, PHP 8.2, Divi 5.20.1"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and version
+      placeholder: "name and version, or 'curl'"
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Include the tool name and the error code, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Which write categories were enabled? Did you use `dry_run`?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or output
+      render: text

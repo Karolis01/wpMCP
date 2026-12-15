@@ -1,0 +1,36 @@
+name: Feature request
+description: "Suggest an improvement. wpMCP is safety-first, so requests that widen what an agent can do need a strong reason."
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        wpMCP is a **beta for supervised use** and is deliberately conservative. Read the README's safety model and the security-sensitive rules in CONTRIBUTING.md first.
+        **Do not post a security vulnerability here.** Use [private vulnerability reporting](https://github.com/Karolis01/wpMCP/security/advisories/new).
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I checked the README limitations and existing issues.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The smallest change that solves it. Say whether it adds a tool, widens a write category or changes a default (those get a closer review).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

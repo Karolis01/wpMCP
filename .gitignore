@@ -1,0 +1,8 @@
+# Development tooling (Composer dev dependencies; never shipped)
+/vendor/
+# CI outputs (logs, reports, rebuilt ZIPs)
+/build/
+# Release build output (scripts/build-release.sh)
+/dist/
+__pycache__/
+.DS_Store

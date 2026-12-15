@@ -1,0 +1,105 @@
+=== wpMCP — Safe WordPress & Divi MCP ===
+Contributors: karolis01
+Tags: mcp, ai, woocommerce, divi, rollback
+Requires at least: 7.1
+Tested up to: 7.1
+Requires PHP: 8.2
+Stable tag: 0.2.0-beta.1
+License: GPLv3 or later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
+
+Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi — read-only by default, scoped write permissions, preview/confirmation, snapshot before supported writes, rollback, conflict detection, audit log, no hosted relay.
+
+== Description ==
+
+**Beta. For supervised use only. Test on a staging copy first and keep independent backups. This beta is not claimed to be production-ready.**
+
+wpMCP turns your WordPress site into a Model Context Protocol (MCP) server. An AI client connects with a normal WordPress Application Password. By default it can only **read**. A site administrator can then switch on individual write categories.
+
+**What it does**
+
+* Read-only by default. A fresh install exposes read tools only.
+* Opt-in write categories (content, publish, WooCommerce, settings, destructive), all off by default, set by an administrator on the settings page and never by an MCP tool.
+* One designated agent user with its own Application Password. Only that user can connect; administrators have no implicit access. Use an Editor or Shop Manager, not an Administrator.
+* The agent user's Application Passwords work only on the wpMCP endpoint. WordPress refuses them on core REST and XML-RPC, so they cannot be used to go around the write policy.
+* Writes to posts, pages, layouts and products are refused, with nothing saved, if WordPress filtering would change any field of the saved record.
+* A snapshot before every supported write, read-back verification afterwards, and rollback.
+* Preview (`dry_run`) and confirmation (`confirm`) for writes, and conflict detection so a human edit is not silently overwritten.
+* An audit log of every write attempt (dry runs excepted) on the settings page.
+* Reads and edits Divi 5 block markup, reads Theme Builder layouts and custom CSS, lists media, and updates simple WooCommerce products (name, descriptions, status, prices, stock).
+
+**What it does not do**
+
+* Snapshots are **not backups**. Keep your own.
+* It does not upload media, work with orders or customers, edit variable products or create products.
+* Divi coverage is narrow: only Divi 5.20.1 was exercised.
+* Confirmation is a two-step tool flow, not a human-only gate. Rely on your MCP client's approval prompts.
+* One designated agent user. The write policy applies to the whole site.
+* Pages, posts or products whose stored markup WordPress filtering would change (for example an iframe saved by an administrator) cannot be edited through wpMCP. Edit them in WordPress.
+* An AI agent running on your computer can usually read any credential stored there. The endpoint-only Application Password and the write policy are what bound it.
+
+**Privacy.** Everything a tool returns is sent to the AI provider behind your MCP client. Do not connect a site whose content you cannot share with that provider.
+
+**External services.** In this beta the plugin makes no outbound requests: the only code that can fetch a URL, `upload_media`, is disabled and unreachable. It has no hosted relay or telemetry. Your own MCP client connects to your site and, separately, to its AI provider.
+
+wpMCP is not affiliated with or endorsed by WordPress, the WordPress Foundation or Automattic, nor by Divi or Elegant Themes. All product names and trademarks belong to their owners.
+
+== Installation ==
+
+1. Upload the plugin ZIP through **Plugins → Add New → Upload Plugin**, (the ZIP is named `wpMCP-0.2.0-beta.1.zip`; its folder is `kapp-mcp`), or place the `kapp-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS.
+2. Create a dedicated user with the **Editor** or **Shop Manager** role.
+3. Go to **Settings → KAPP MCP**, choose that user as the agent user and save. Leave all write categories off. Until an agent user is designated, every MCP request is refused.
+4. Create an Application Password for that user under **Users → (agent user) → Edit**.
+5. Configure your MCP client with the endpoint shown on the settings page and an `Authorization` header built from the Application Password, kept in your OS keychain or a secret manager rather than your shell profile. See the project README for Claude Code and Codex configuration examples (untested).
+
+== Security ==
+
+wpMCP gives an AI agent access to your site, so report vulnerabilities privately (see the FAQ). Treat everything the agent reads as untrusted, keep your MCP client's approval prompts on, and revoke the agent user's Application Password when you stop using it.
+
+== Uninstall ==
+
+Deactivating removes nothing. Deleting the plugin removes its snapshots, audit log, options, tables and rate-limit transients. It does not reverse changes the agent made to your content, and it does not remove Application Passwords: revoke them under **Users → (agent user) → Edit**. Take a backup first if you want to keep the audit log.
+
+== Frequently Asked Questions ==
+
+= Is it read-only? =
+
+Yes, until a site administrator enables a write category on the settings page.
+
+= Can I undo a change? =
+
+Supported writes take a snapshot first and can be restored with `restore_snapshot`. This is not a backup and does not undo side effects outside the database.
+
+= Which clients work? =
+
+The MCP protocol has been tested only with a scripted HTTPS JSON-RPC client. The Claude Code, Codex and ChatGPT configurations in the README are examples and are untested.
+
+= Does it work with Divi 5? =
+
+Divi 5.20.1 is the only Divi version exercised. Other Divi versions, including Divi 4, are untested.
+
+= What does uninstalling remove? =
+
+Deactivating removes nothing. Deleting the plugin removes its snapshots, audit log, options, tables and rate-limit transients. It does not remove Application Passwords. Revoke those under **Users → (the agent user) → Edit → Application Passwords**.
+
+= How do I report a security issue? =
+
+Privately, through GitHub private vulnerability reporting: https://github.com/Karolis01/wpMCP/security/advisories/new . Public issues (https://github.com/Karolis01/wpMCP/issues) are only for non-sensitive reports.
+
+== Changelog ==
+
+= 0.2.0-beta.1 =
+* Read-only by default; opt-in write categories.
+* One designated agent user (no implicit administrator access) and capability checks.
+* The agent user's Application Passwords work only on the wpMCP endpoint.
+* Whole-record filtering check before every save of a post, page, layout or product.
+* Snapshot, verify and rollback for supported writes.
+* Preview, confirmation and conflict detection.
+* Audit log and rate limits.
+* Disabled `upload_media`, `wp_rest` and `clear_cache`.
+* WooCommerce: update-only, simple products, restricted fields.
+
+== Upgrade Notice ==
+
+= 0.2.0-beta.1 =
+Beta, for supervised use only. Test on staging first. All write tools are off until a site administrator enables a category.

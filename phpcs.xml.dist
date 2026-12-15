@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  wpMCP PHPCS ruleset. Dev tooling only.
+  Scope: the shipped plugin source (kapp-mcp/). Tests and vendor code are excluded
+  on purpose: they are not distributed and would only add noise.
+  Existing violations are preserved and tracked by scripts/ci/phpcs-baseline.json;
+  CI fails only on violations that are not in that baseline.
+-->
+<ruleset name="wpMCP">
+	<description>WordPress Coding Standards + PHPCompatibilityWP for wpMCP.</description>
+
+	<!-- Standards are loaded from vendor/ without the Composer installer plugin
+	     (Composer runs with plugins disabled). Paths are relative to the PHPCS root. -->
+	<config name="installed_paths" value="../../wp-coding-standards/wpcs,../../phpcsstandards/phpcsutils,../../phpcsstandards/phpcsextra,../../phpcompatibility/php-compatibility,../../phpcompatibility/phpcompatibility-paragonie,../../phpcompatibility/phpcompatibility-wp"/>
+
+	<!-- Declared minimums in kapp-mcp/kapp-mcp.php: Requires PHP 8.2, Requires at least 7.1. -->
+	<config name="testVersion" value="8.2-"/>
+	<config name="minimum_wp_version" value="7.1"/>
+
+	<file>kapp-mcp</file>
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<arg value="sp"/>
+
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<!-- PHPCompatibilityWP excludes every function that WordPress polyfills. Keep the
+	     PHP 8.4 array functions checked: the minimum PHP is 8.2, so plugin code
+	     must not depend on them. -->
+	<rule ref="PHPCompatibility.FunctionUse.NewFunctions.array_findFound"><severity>5</severity></rule>
+	<rule ref="PHPCompatibility.FunctionUse.NewFunctions.array_find_keyFound"><severity>5</severity></rule>
+	<rule ref="PHPCompatibility.FunctionUse.NewFunctions.array_anyFound"><severity>5</severity></rule>
+	<rule ref="PHPCompatibility.FunctionUse.NewFunctions.array_allFound"><severity>5</severity></rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="kapp_mcp"/>
+				<element value="Kapp_MCP"/>
+				<element value="KAPP_MCP"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>
