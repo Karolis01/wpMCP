@@ -50,7 +50,7 @@ wpMCP is not affiliated with or endorsed by WordPress, the WordPress Foundation 
 2. Create a dedicated user with the **Editor** or **Shop Manager** role.
 3. Go to **Settings → KAPP MCP**, choose that user as the agent user and save. Leave all write categories off. Until an agent user is designated, every MCP request is refused.
 4. Create an Application Password for that user under **Users → (agent user) → Edit**.
-5. Configure your MCP client with the endpoint shown on the settings page and an `Authorization` header built from the Application Password, kept in your OS keychain or a secret manager rather than your shell profile. See the project README for client configuration: Claude Code (tested for connection and a read-only call) and Codex (configuration example, untested).
+5. Configure your MCP client with the endpoint shown on the settings page and an `Authorization` header built from the Application Password, kept in your OS keychain or a secret manager rather than your shell profile. See the project README for client configuration: Claude Code (tested for connection and a read-only call) and Codex (MCP connection tested with Codex CLI 0.167.2).
 
 == Security ==
 
@@ -72,7 +72,7 @@ Supported writes take a snapshot first and can be restored with `restore_snapsho
 
 = Which clients work? =
 
-Claude Code 2.1.339 over HTTP with `headersHelper` was tested for connection, tool list and one read-only call only. The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client. The Codex configuration in the README is an untested example. ChatGPT's custom MCP connectors currently offer only OAuth or no authentication, so ChatGPT cannot connect to wpMCP, which requires an Application Password.
+Claude Code 2.1.339 over HTTP with `headersHelper` was tested for connection, tool list and one read-only call only. The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client. Codex CLI 0.167.2's MCP client was tested for connection, tool list, one read-only call and refused writes, without a model turn; agent-driven use through Codex is untested. ChatGPT's custom MCP connectors currently offer only OAuth or no authentication, so ChatGPT cannot connect to wpMCP, which requires an Application Password.
 
 = Does it work with Divi 5? =
 
@@ -96,7 +96,7 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 * Shortcode attribute values that start with `javascript:`, `vbscript:` or `data:text/html` are refused.
 * A user restore of a Custom CSS snapshot is refused when the currently stored CSS would be changed by WordPress filtering.
 * A PHP error inside the WooCommerce save now triggers the automatic rollback.
-* Readme: corrected which MCP client was tested.
+* Readme: corrected which MCP clients were tested (Claude Code 2.1.339; Codex CLI 0.167.2 MCP connection); ChatGPT cannot connect (OAuth or no authentication only).
 
 = 0.2.0-beta.1 =
 * Read-only by default; opt-in write categories.

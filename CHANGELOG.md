@@ -18,7 +18,7 @@ Small maintenance fixes found in the security reviews of 0.2.0-beta.1. Each one 
 
 ### Documentation
 
-- `kapp-mcp/readme.txt` and the README tested matrix now state accurately that Claude Code 2.1.339 was tested for connection, tool list and one read-only call only; the full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client; the Codex configuration remains an untested example.
+- `kapp-mcp/readme.txt` and the README tested matrix now state accurately that Claude Code 2.1.339 was tested for connection, tool list and one read-only call only; the full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client; Codex CLI 0.167.2's MCP client was then tested with the README configuration: connection, tool list, one read-only call and refused writes, without a model turn (agent-driven use through Codex remains untested).
 - README Limitations updated for the fixes above.
 - ChatGPT is documented as not supported: OpenAI's custom MCP connectors offer only OAuth or no authentication, and wpMCP requires an Application Password (HTTP Basic).
 - New issue forms (Divi compatibility, WooCommerce, documentation, beta test report) and a beta-testing checklist with the triage order (`docs/BETA-TESTING.md`).

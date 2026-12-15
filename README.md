@@ -45,7 +45,7 @@ The endpoint is `https://your-site.example.com/wp-json/kapp-mcp/v1/mcp`. The set
 
 ## Connect a client
 
-**Tested clients:** Claude Code 2.1.339 (HTTP transport with `headersHelper`: it connected, listed the tools and made a read-only `site_info` call against a local test site). The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python). The Codex section below is a **configuration example — untested**; ChatGPT cannot currently connect (see below).
+**Tested clients:** Claude Code 2.1.339 (HTTP transport with `headersHelper`: it connected, listed the tools and made a read-only `site_info` call against a local test site). The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python). Codex CLI 0.167.2's MCP client, with the configuration below, connected, listed the 15 read tools, made a read-only `site_info` call and had direct write calls refused by the default policy, against a local test site; that test drove the client's MCP connection directly, with no model turn, so agent-driven use through Codex is untested. ChatGPT cannot currently connect (see below).
 
 Handle the agent user's Application Password **in your own terminal**, never through an AI agent or a chat.
 
@@ -84,7 +84,7 @@ Point Claude Code at it with `headersHelper` in `.mcp.json` in your project (or 
 
 Claude Code runs the helper when it connects (for a project's `.mcp.json`, only after you trust that folder). The secret is then not in a config file or in the environment of the shells Claude Code starts. Ask for `site_info` to confirm the connection. Keep Claude Code's per-tool approval prompts on for this server. If a staging site uses a certificate from a private CA, start Claude Code with `NODE_EXTRA_CA_CERTS` pointing at that CA certificate; do not disable TLS verification.
 
-### Codex — configuration example — untested
+### Codex — MCP connection tested with Codex CLI 0.167.2 (no model-driven use)
 
 Codex reads the header from an environment variable. Set it for the Codex process only, not in your shell profile:
 
@@ -103,7 +103,7 @@ env_http_headers = { Authorization = "WPMCP_AUTHORIZATION" }
 exclude = ["WPMCP_AUTHORIZATION"]
 ```
 
-The `exclude` keeps the variable out of the commands Codex runs. Even so, assume the agent can read the credential (see above). Keep Codex's approval prompts on for this server.
+The `exclude` keeps the variable out of the commands Codex runs. Even so, assume the agent can read the credential (see above). Keep Codex's approval prompts on for this server. If a staging site uses a certificate from a private CA, set `CODEX_CA_CERTIFICATE` to that CA certificate for the Codex process; do not disable TLS verification.
 
 ### ChatGPT — not supported (untested)
 
@@ -203,8 +203,8 @@ Everything a tool returns is sent to the AI provider behind your client. That in
 | Divi | **5.20.1** |
 | Install method | Clean install from the release ZIP |
 | MCP protocol | The full read, write, rollback and refusal tests used a scripted HTTPS JSON-RPC client (curl or python) |
-| MCP client | Claude Code 2.1.339 over HTTP transport with `headersHelper`: connection, tool list and one read-only call only |
-| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from an earlier build, multisite, Elementor and other builders, every other MCP client (Codex and others; the Codex configuration above is an example; ChatGPT cannot connect, see above), writes made through Claude Code, caching, security and firewall plugins, and hosts that alter request headers. |
+| MCP client | Claude Code 2.1.339 over HTTP transport with `headersHelper`: connection, tool list and one read-only call only. Codex CLI 0.167.2 (`env_http_headers`): connection, tool list, one read-only call and refused writes, driven through its MCP client without a model turn |
+| **Everything else** | **Untested:** other WordPress, WooCommerce, PHP or Divi versions (including Divi 4), upgrading from an earlier build, multisite, Elementor and other builders, every other MCP client (ChatGPT cannot connect, see above), agent-driven use through Codex, writes made through Claude Code, caching, security and firewall plugins, and hosts that alter request headers. |
 
 The plugin header requires WordPress 7.1 or newer and PHP 8.2 or newer.
 
