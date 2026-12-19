@@ -15,6 +15,7 @@ ini_set( 'display_errors', '1' );
 define( 'ABSPATH', __DIR__ . '/fakewp/' );
 
 /* ---- Stubs the plugin needs beyond tests/harness.php ---- */
+function delete_metadata_by_mid($type,$id) { $keys=array('_kapp_kind','_kapp_target','_kapp_post_type','_kapp_after');unset($GLOBALS['meta'][intdiv($id-1,4)][$keys[($id-1)%4]]);return true; }
 function wp_get_custom_css() { $p = $GLOBALS['css_post'] ?? 0; return $p ? get_post( $p )->post_content : ''; }
 function wp_get_custom_css_post() { $p = $GLOBALS['css_post'] ?? 0; return $p ? get_post( $p ) : null; }
 function wp_update_custom_css_post( $css ) { return wp_update_post( array( 'ID' => $GLOBALS['css_post'], 'post_content' => $css ) ) ? get_post( $GLOBALS['css_post'] ) : new WP_Error( 'x', 'x' ); }
@@ -38,6 +39,9 @@ function dbDelta( $sql ) { if ( ! empty( $GLOBALS['dbdelta_off'] ) ) { return ar
 class V02_Fake_DB {
 	public $prefix = 'wp_';
 	public $posts  = 'wp_posts';
+	public $postmeta = 'wp_postmeta';
+	public $last_error = '';
+	public $last_result = array();
 	public $options = 'wp_options';
 	public function esc_like( $t ) { return addcslashes( $t, '_%\\' ); }
 	public $tables = array();
@@ -66,7 +70,24 @@ class V02_Fake_DB {
 		return 1;
 	}
 	public function query( $sql ) {
+		$this->last_error = '';
+		$this->last_result = array();
 		$sql = $this->ident( $sql );
+		if ( 0 === strpos( $sql, "SELECT ID FROM wp_posts WHERE post_type = 'kapp_mcp_snapshot' LIMIT " ) ) {
+			$this->last_result = array_map( function ( $id ) { return (object) array( 'ID' => $id ); }, $this->get_col( $sql ) );
+			return count( $this->last_result );
+		}
+		if ( 0 === strpos( $sql, 'SELECT m.meta_id AS ID FROM wp_postmeta' ) ) {
+			$keys = array('_kapp_kind','_kapp_target','_kapp_post_type','_kapp_after');
+			foreach ($GLOBALS['meta'] as $pid=>$meta) {
+				if (isset($GLOBALS['posts'][$pid])) { continue; }
+				foreach ($keys as $n=>$key) { if(isset($meta[$key])) { $this->last_result[] = (object)array('ID'=>(int)$pid*4+$n+1); } }
+			}
+			$this->last_result = array_slice($this->last_result,0,200); return count($this->last_result);
+		}
+		if ( preg_match("/^SELECT option_name FROM wp_options WHERE option_name = '([^']+)' LIMIT 1$/",$sql,$m)) {
+			$this->last_result = array_key_exists($m[1],$GLOBALS['options']) ? array((object)array('option_name'=>$m[1])) : array();return count($this->last_result);
+		}
 		if ( preg_match( "/^DELETE FROM (\\S+) WHERE created_gmt < '([^']+)'$/", $sql, $m ) ) {
 			foreach ( $this->tables[ $m[1] ] as $id => $r ) {
 				if ( $r['created_gmt'] < $m[2] ) {
@@ -361,7 +382,7 @@ check( 'C-1 non-admin, no agent user designated → 403 kapp_mcp_no_agent_user',
 $GLOBALS['test_manage_options'] = true;
 as_user( 1 );
 $e = Kapp_MCP_Server::can_access();
-check( 'C-1 administrator, no agent user designated → refused with the stable designate-one error', 'kapp_mcp_no_agent_user' === $err_code( $e ) && 403 === ( $e->get_error_data()['status'] ?? 0 ) && false !== strpos( $e->get_error_message(), 'Settings → KAPP MCP' ) );
+check( 'C-1 administrator, no agent user designated → refused with the stable designate-one error', 'kapp_mcp_no_agent_user' === $err_code( $e ) && 403 === ( $e->get_error_data()['status'] ?? 0 ) && false !== strpos( $e->get_error_message(), 'Settings → Guarded MCP' ) );
 $r = mcp( array( 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list' ) );
 check( 'C-1 no agent user: the MCP handler itself refuses (tools/list never runs)', is_wp_error( $r ) && 'kapp_mcp_no_agent_user' === $r->get_error_code() );
 $GLOBALS['options']['kapp_mcp_agent_user'] = 5;
@@ -1291,7 +1312,7 @@ check( 'S5 uninstall purge: audit table dropped, policy/agent/db-version options
 check( 'S5 uninstall purge: site content untouched', array_keys( $before_pages ) === array_keys( $after_pages ) && 'V02 Site' === get_option( 'blogname' ) );
 check( 'RC2 F-E uninstall purge: every kapp_mcp_* transient (rate limits, lockout, notices) deleted; other transients kept', array( 'other_plugin_cache' => 'x' ) === $GLOBALS['transients'], json_encode( $GLOBALS['transients'] ) );
 $un = (string) file_get_contents( dirname( __DIR__, 2 ) . '/kapp-mcp/uninstall.php' );
-check( 'S5 uninstall.php runs the purge after the connection-store uninstall', false !== strpos( $un, 'Kapp_MCP_Audit::purge_site();' ) && strpos( $un, 'Kapp_MCP_Grants_Store::uninstall();' ) < strpos( $un, 'Kapp_MCP_Audit::purge_site();' ) );
+check( 'S5 uninstall.php checks connections before snapshot cleanup and drops grants only after cleanup', strpos( $un, 'Kapp_MCP_Grants_Store::assert_uninstall_allowed();' ) < strpos( $un, 'Kapp_MCP_Audit::purge_site();' ) && strpos( $un, 'Kapp_MCP_Audit::purge_site();' ) < strpos( $un, 'Kapp_MCP_Grants_Store::uninstall();' ) );
 
 /* ======================== v0.2.0-beta.2 maintenance ======================== */
 if ( ! function_exists( 'esc_html' ) ) {
@@ -1498,6 +1519,237 @@ check( 'N-3 wc_save_product status draft on a trashed product with destructive o
 policy( 'woo', 'publish', 'destructive' );
 $r = call( 'wc_save_product', array( 'id' => $n3w, 'status' => 'draft', 'expected_modified' => mod( $n3w ), 'confirm' => true ) );
 check( 'N-3 wc_save_product with destructive on, the untrash works', ! $r['error'] && 'draft' === get_post( $n3w )->post_status, $r['text'] );
+
+/* ======================== R-1 step 1: write_readiness diagnostic (get_post / wc_get_product) ======================== */
+$dg_saved = $GLOBALS['test_filters'] ?? array();
+$GLOBALS['test_filters'] = array();
+policy( 'content', 'publish', 'woo', 'destructive' );
+as_user( 1 );
+/** Fake kses: strips script/iframe/form blocks, odd tags and attributes, adds rel to target=_blank, encodes bare & and < inside comments. */
+$dg_kses = function ( $v ) {
+	$v = preg_replace( '#<(script|iframe|form)\b[^>]*>.*?</\1>#is', '', $v );
+	$v = preg_replace( '#<(?:xss:\w+|my_tag)\b[^>]*>#i', '', $v );
+	$v = preg_replace( '/\s(?:onclick|data_evil)=\\\\?"[^"]*"/i', '', $v );
+	$v = str_replace( '[[odd]]', '', $v );
+	$v = preg_replace_callback( '/<a\b[^>]*\btarget=\\\\?"_blank\\\\?"[^>]*>/i', function ( $m ) { return false === stripos( $m[0], ' rel=' ) ? substr( $m[0], 0, -1 ) . ' rel=\"noopener\">' : $m[0]; }, $v );
+	$v = preg_replace_callback( '/<!--(.*?)-->/s', function ( $m ) { return false !== strpos( $m[1], '<' ) ? '&lt;!--' . $m[1] . '--&gt;' : $m[0]; }, $v );
+	return preg_replace( '/&(?![a-z]+;|#\d+;)/i', '&amp;', $v );
+};
+$dg_on = function () use ( $dg_kses ) {
+	foreach ( array( 'pre_post_content', 'content_save_pre', 'pre_post_title', 'title_save_pre', 'pre_post_excerpt', 'excerpt_save_pre', 'pre_post_content_filtered', 'content_filtered_save_pre' ) as $h ) {
+		$GLOBALS['test_filters'][ $h ] = $dg_kses;
+	}
+};
+$dg_off = function () {
+	$GLOBALS['test_filters'] = array();
+};
+/** The write path's own verdict for a post: the reason update_post would refuse it with ('' when it would not). */
+$dg_refused = function ( $id ) {
+	$e = Kapp_MCP_Tools::writable_record( get_post( $id ) );
+	return is_wp_error( $e ) ? (string) ( $e->get_error_data()['reason'] ?? '?' ) : '';
+};
+$dg_wr = function ( $r ) { return $r['data']['write_readiness'] ?? null; };
+
+$dg_clean = '<!-- wp:paragraph --><p>Clean &amp; tidy</p><!-- /wp:paragraph -->';
+$dg_cases = array(
+	'iframe in content'            => array( 'T', '<p>Hi</p><iframe src="https://www.example.org/x"></iframe>', 'content', array( 'removed_tag:iframe' ), null ),
+	'script in content'            => array( 'T', '<p>a</p><script>alert(1)</script>', 'content', array( 'removed_tag:script' ), null ),
+	'form in content'              => array( 'T', '<form action="/s"><input name="e"></form>', 'content', array( 'removed_tag:form' ), null ),
+	'bare & in title'              => array( 'Salt & Pepper', '<p>x</p>', 'title', array( 'encoded_ampersand' ), null ),
+	'target=_blank without rel'    => array( 'T', '<p><a href="https://example.org/" target="_blank">x</a></p>', 'content', array( 'added_rel_noopener' ), null ),
+	'raw < in block JSON'          => array( 'T', '<!-- wp:divi/placeholder --><!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"<h1>Raw heading</h1>"}}}} /--><!-- /wp:divi/placeholder -->', 'content', array( 'encoded_lt_gt' ), 'divi/text' ),
+	'javascript: in block comment' => array( 'T', '<!-- wp:divi/placeholder --><!-- wp:divi/button {"url":"javascript:alert(1)"} /--><!-- /wp:divi/placeholder -->', 'content', array( 'unsafe_url_scheme' ), 'divi/button' ),
+	'javascript: shortcode attr'   => array( 'T', '[et_pb_button button_url="javascript:alert(1)"]Go[/et_pb_button]', 'content', array( 'unsafe_url_scheme' ), null ),
+	'clean Divi block content'     => array( 'Safe', '<!-- wp:divi/placeholder --><!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"\u003cp\u003eSafe \u0026 sound\u003c/p\u003e"}}}} /--><!-- /wp:divi/placeholder -->', null, array(), null ),
+	'clean paragraph block'        => array( 'Plain', $dg_clean, null, array(), null ),
+);
+$dg_ids = array();
+foreach ( $dg_cases as $label => $c ) {
+	$dg_off();
+	$id = raw_mk( $c[0], $c[1], 'page', 'publish' );
+	$dg_on();
+	$dg_ids[ $label ] = $id;
+	fresh_limits();
+	$r         = call( 'get_post', array( 'id' => $id ) );
+	$wr        = $dg_wr( $r );
+	$refused   = $dg_refused( $id );
+	$expect_ro = in_array( $refused, array( 'kses_would_alter_existing', 'unsafe_url_scheme' ), true );
+	// The real write path: a title-only update_post.
+	$w    = call( 'update_post', array( 'id' => $id, 'title' => 'Renamed', 'expected_modified' => mod( $id ) ) );
+	$w_ro = 'invalid_input' === $w['code'] && in_array( $w['reason'], array( 'kses_would_alter_existing', 'unsafe_url_scheme' ), true );
+	check( "R-1 parity [$label]: get_post is ok and carries write_readiness", ! $r['error'] && is_array( $wr ) && array_key_exists( 'writable', $wr ), $r['text'] );
+	check( "R-1 parity [$label]: writable === !(write path refuses as read-only); record_check and a real update_post agree", $expect_ro === $w_ro && is_array( $wr ) && ( $expect_ro ? false === ( $wr['writable'] ?? null ) : true === ( $wr['writable'] ?? null ) ), json_encode( array( $wr, $refused, $w['reason'] ) ) );
+	if ( null === $c[2] ) {
+		check( "R-1 shape [$label]: a writable post has exactly {writable:true}", array( 'writable' => true ) === $wr, json_encode( $wr ) );
+		continue;
+	}
+	$f0 = $wr['fields'][0] ?? array();
+	check( "R-1 shape [$label]: reason kses_would_alter_existing, one field named {$c[2]}, hint present", 'kses_would_alter_existing' === ( $wr['reason'] ?? '' ) && 1 === count( $wr['fields'] ?? array() ) && $c[2] === ( $f0['field'] ?? '' ) && is_string( $wr['hint'] ?? null ) && '' !== $wr['hint'], json_encode( $wr ) );
+	$kinds = $f0['kinds'] ?? array();
+	check( "R-1 kinds [$label]: " . implode( ',', $c[3] ), array_values( array_intersect( $c[3], $kinds ) ) === $c[3] && count( $kinds ) === count( array_unique( $kinds ) ), json_encode( $kinds ) );
+	check( "R-1 location [$label]: first_difference_at is an int within the field" . ( $c[4] ? ", block {$c[4]}" : ', no block' ), is_int( $f0['first_difference_at'] ?? null ) && $f0['first_difference_at'] >= 0 && $f0['first_difference_at'] < strlen( 'title' === $c[2] ? $c[0] : $c[1] ) && ( $c[4] ? ( $f0['block'] ?? null ) === $c[4] : ! array_key_exists( 'block', $f0 ) ), json_encode( $f0 ) );
+}
+$ifr = get_post( $dg_ids['iframe in content'] )->post_content;
+check( 'R-1 first_difference_at is the byte offset of the first change (iframe case)', strpos( $ifr, '<iframe' ) === ( $dg_wr( call( 'get_post', array( 'id' => $dg_ids['iframe in content'] ) ) )['fields'][0]['first_difference_at'] ?? -1 ) );
+
+/* ---- several fields, kind other ---- */
+$dg_off();
+$mid = raw_mk( 'A & B', '<p>x</p><iframe src="https://e.example/"></iframe> Tom & Jerry', 'page', 'publish' );
+get_post( $mid )->post_excerpt = '<script>1</script>';
+$dg_on();
+$wr = $dg_wr( call( 'get_post', array( 'id' => $mid ) ) );
+$by = array();
+foreach ( $wr['fields'] ?? array() as $f ) {
+	$by[ $f['field'] ] = $f['kinds'];
+}
+check( 'R-1 every offending field is reported (title, content, excerpt), in record order', array( 'title', 'content', 'excerpt' ) === array_keys( $by ), json_encode( $wr ) );
+check( 'R-1 content kinds combine a removed tag and an encoded ampersand', in_array( 'removed_tag:iframe', $by['content'] ?? array(), true ) && in_array( 'encoded_ampersand', $by['content'] ?? array(), true ), json_encode( $by ) );
+$dg_off();
+$odd = raw_mk( 'Odd', '<p>[[odd]]</p>', 'page', 'publish' );
+$dg_on();
+$wr = $dg_wr( call( 'get_post', array( 'id' => $odd ) ) );
+check( 'R-1 a difference no rule explains is reported as kind other', array( 'other' ) === ( $wr['fields'][0]['kinds'] ?? null ), json_encode( $wr ) );
+
+/* ---- invalid stored template ---- */
+$dg_off();
+$tp = raw_mk( 'Tpl', '<p>fine</p>', 'page', 'publish' );
+$dg_on();
+$GLOBALS['meta'][ $tp ]['_wp_page_template'] = array( 'gone.php' );
+$GLOBALS['theme_templates'] = array();
+$wr = $dg_wr( call( 'get_post', array( 'id' => $tp ) ) );
+$w  = call( 'update_post', array( 'id' => $tp, 'title' => 'x', 'expected_modified' => mod( $tp ) ) );
+check( 'R-1 a stored template the theme no longer offers → writable false, reason invalid_stored_template (the write path says the same)', false === ( $wr['writable'] ?? null ) && 'invalid_stored_template' === ( $wr['reason'] ?? '' ) && 'invalid_stored_template' === $w['reason'] && array() === ( $wr['fields'] ?? null ), json_encode( $wr ) );
+$GLOBALS['theme_templates'] = array( 'page' => array( 'gone.php' => 'Gone' ) );
+check( 'R-1 once the theme offers that template again → writable', array( 'writable' => true ) === $dg_wr( call( 'get_post', array( 'id' => $tp ) ) ) );
+$GLOBALS['theme_templates'] = array();
+
+/* ---- products ---- */
+$dg_off();
+$pi = mkproduct();
+get_post( $pi )->post_content = '<p>Clock</p><iframe src="https://www.example.org/v"></iframe>';
+$pa = mkproduct();
+get_post( $pa )->post_title   = 'Salt & Pepper';
+get_post( $pa )->post_excerpt = 'Short <script>1</script>';
+$pc = mkproduct();
+$dg_on();
+$by = array();
+foreach ( array( 'iframe description' => array( $pi, 'description', 'removed_tag:iframe' ), 'bare & in the name, script in the short description' => array( $pa, 'name', 'encoded_ampersand' ) ) as $label => $c ) {
+	$r  = call( 'wc_get_product', array( 'id' => $c[0] ) );
+	$wr = $dg_wr( $r );
+	$w  = call( 'wc_save_product', array( 'id' => $c[0], 'regular_price' => '12.00', 'expected_modified' => mod( $c[0] ), 'confirm' => true ) );
+	check( "R-1 product [$label]: writable false matches wc_save_product's kses_would_alter_existing", false === ( $wr['writable'] ?? null ) && 'kses_would_alter_existing' === ( $wr['reason'] ?? '' ) && 'kses_would_alter_existing' === $w['reason'], json_encode( array( $wr, $w['reason'] ) ) );
+	$by = array();
+	foreach ( $wr['fields'] ?? array() as $f ) {
+		$by[ $f['field'] ] = $f['kinds'];
+	}
+	check( "R-1 product [$label]: field {$c[1]} has kind {$c[2]}", in_array( $c[2], $by[ $c[1] ] ?? array(), true ), json_encode( $wr ) );
+}
+check( 'R-1 product with problems in two fields reports both with tool-facing names (name, short_description)', isset( $by['name'], $by['short_description'] ) && in_array( 'removed_tag:script', $by['short_description'], true ), json_encode( $by ) );
+$r = call( 'wc_get_product', array( 'id' => $pc ) );
+$w = call( 'wc_save_product', array( 'id' => $pc, 'name' => 'Stool 2', 'expected_modified' => mod( $pc ) ) );
+check( 'R-1 clean product → {writable:true} and wc_save_product succeeds', array( 'writable' => true ) === $dg_wr( $r ) && ! $w['error'], json_encode( array( $dg_wr( $r ), $w['text'] ) ) );
+
+/* ---- no leakage ---- */
+$dg_off();
+$lk = raw_mk( 'Leak', '<p>x</p><iframe src="https://secret.example/x?token=abc123"></iframe><xss:svg onclick="alert(abc123)"><my_tag><p data_evil="secret.example"> <a href="https://secret.example/z?token=abc123" target="_blank" onclick="x()">l</a>', 'page', 'publish' );
+$dg_on();
+$wr   = $dg_wr( call( 'get_post', array( 'id' => $lk ) ) );
+$json = json_encode( $wr );
+$bad  = array();
+foreach ( array( 'secret.example', 'token', 'abc123', '<', '>', '"https', 'http', '=' ) as $needle ) {
+	if ( false !== strpos( $json, $needle ) ) {
+		$bad[] = $needle;
+	}
+}
+check( 'R-1 leakage: write_readiness never contains the URL, token, value, "<", "=" or "http"', array() === $bad && false === ( $wr['writable'] ?? true ), json_encode( array( $bad, $wr ) ) );
+$k = $wr['fields'][0]['kinds'] ?? array();
+check( 'R-1 leakage: odd tag/attribute names (xss:svg, my_tag, data_evil) become other; known names stay', in_array( 'removed_tag:other', $k, true ) && in_array( 'removed_attribute:other', $k, true ) && in_array( 'removed_tag:iframe', $k, true ) && in_array( 'removed_attribute:onclick', $k, true ), $json );
+$bad = array();
+foreach ( $k as $kind ) {
+	if ( ! preg_match( '/^(removed_tag:[a-z][a-z0-9-]{0,31}|removed_attribute:[a-z][a-z0-9-]{0,31}|removed_attribute:(data|aria|on)-?\*|removed_tag:other|removed_attribute:other|added_rel_noopener|encoded_ampersand|encoded_lt_gt|unsafe_url_scheme|other)$/', $kind ) ) {
+		$bad[] = $kind;
+	}
+}
+check( 'R-1 every kind is in the closed vocabulary', array() === $bad && count( $k ) > 0, json_encode( $k ) );
+$dg_off();
+$long = str_repeat( 'a', 40 );
+$lk2  = raw_mk( 'T', "<$long>x</$long>", 'page', 'publish' );
+$GLOBALS['test_filters']['content_save_pre'] = function ( $v ) use ( $long ) { return str_replace( array( "<$long>", "</$long>" ), '', $v ); };
+check( 'R-1 a 40-character tag name is not echoed (removed_tag:other)', array( 'removed_tag:other' ) === ( $dg_wr( call( 'get_post', array( 'id' => $lk2 ) ) )['fields'][0]['kinds'] ?? null ) );
+// Closed vocabulary: a short, name-shaped token taken from the content is never echoed.
+$lk3 = raw_mk( 'T', '<p>x</p><abc123secret>y</abc123secret><p data-token9f2=1 x-key77=2 aria-label=z onfoo1=3>z</p>', 'page', 'publish' );
+$GLOBALS['test_filters']['content_save_pre'] = function ( $v ) {
+	return str_replace( array( '<abc123secret>', '</abc123secret>', ' data-token9f2=1', ' x-key77=2', ' aria-label=z', ' onfoo1=3' ), '', $v ); // Unquoted: values arrive slashed.
+};
+$k3   = $dg_wr( call( 'get_post', array( 'id' => $lk3 ) ) )['fields'][0]['kinds'] ?? array();
+$j3   = json_encode( $k3 );
+check( 'R-1 leakage: a short token-like tag/attribute name is not echoed (only known HTML names, data-*, aria-*, on*)', false === strpos( $j3, 'abc123' ) && false === strpos( $j3, 'token9f2' ) && false === strpos( $j3, 'key77' ) && false === strpos( $j3, 'foo1' ) && in_array( 'removed_tag:other', $k3, true ) && in_array( 'removed_attribute:data-*', $k3, true ) && in_array( 'removed_attribute:aria-*', $k3, true ) && in_array( 'removed_attribute:on*', $k3, true ) && in_array( 'removed_attribute:other', $k3, true ), $j3 );
+$dg_on();
+
+// A content-supplied block name is not trusted metadata: a token may be embedded in it.
+$dg_off();
+$lk4 = raw_mk( 'T', '<!-- wp:private/tokenabc123 --><iframe src="https://example.invalid/"></iframe><!-- /wp:private/tokenabc123 -->', 'page', 'publish' );
+$dg_on();
+$wr4 = $dg_wr( call( 'get_post', array( 'id' => $lk4 ) ) );
+check( 'R-1 leakage: unregistered content-supplied block names are withheld, including name-shaped tokens', false === ( $wr4['writable'] ?? null ) && false === strpos( json_encode( $wr4 ), 'tokenabc123' ) && ! isset( $wr4['fields'][0]['block'] ), json_encode( $wr4 ) );
+
+/* ---- read-only: no write of any kind, no audit row, no snapshot ---- */
+$state = function () {
+	return serialize( array( $GLOBALS['posts'], $GLOBALS['meta'], $GLOBALS['options'], $GLOBALS['transients'] ?? array(), $GLOBALS['wpdb']->tables, $GLOBALS['wc_saves'] ?? array() ) );
+};
+$a0 = count( audit_rows() );
+$s0 = snaps();
+$st = $state();
+foreach ( array( 'iframe in content', 'clean paragraph block', 'raw < in block JSON' ) as $label ) {
+	$res = Kapp_MCP_Tools::get_post( array( 'id' => $dg_ids[ $label ] ) );
+	check( "R-1 read-only [$label]: get_post leaves posts, meta, options, transients, tables untouched", ! is_wp_error( $res ) && isset( $res['write_readiness'] ) && $state() === $st );
+}
+foreach ( array( $pi, $pa, $pc ) as $pid2 ) {
+	$res = Kapp_MCP_Woo::get_product( array( 'id' => $pid2 ) );
+}
+check( 'R-1 read-only: wc_get_product changes nothing either; no snapshot, no audit row', isset( $res['write_readiness'] ) && $state() === $st && snaps() === $s0 && count( audit_rows() ) === $a0 );
+$r = call( 'get_post', array( 'id' => $dg_ids['iframe in content'] ) );
+check( 'R-1 read-only: a get_post over MCP adds no audit row and no snapshot (reads are not audited)', ! $r['error'] && count( audit_rows() ) === $a0 && snaps() === $s0 );
+
+/* ---- fail-safe ---- */
+foreach ( array( 'Exception' => 'RuntimeException', 'Error' => 'Error' ) as $label => $class ) {
+	$hooks = $GLOBALS['test_filters'];
+	$GLOBALS['test_filters']['content_save_pre'] = function () use ( $class ) { throw new $class( 'diag-boom-secret' ); };
+	$r  = call( 'get_post', array( 'id' => $dg_ids['clean paragraph block'] ) );
+	$rp = call( 'wc_get_product', array( 'id' => $pc ) );
+	$GLOBALS['test_filters'] = $hooks;
+	check( "R-1 fail-safe: a $label inside the diagnostic → {writable:null, reason:diagnostic_failed}; the read still succeeds with its normal fields", ! $r['error'] && array( 'writable' => null, 'reason' => 'diagnostic_failed' ) === $dg_wr( $r ) && $dg_clean === $r['data']['content'] && get_post( $dg_ids['clean paragraph block'] )->post_title === $r['data']['title'] && mod( $dg_ids['clean paragraph block'] ) === $r['data']['modified_gmt'], $r['text'] );
+	check( "R-1 fail-safe: same for wc_get_product ($label); the exception message is never echoed", ! $rp['error'] && array( 'writable' => null, 'reason' => 'diagnostic_failed' ) === $dg_wr( $rp ) && 'Stool 2' === $rp['data']['name'] && false === strpos( $rp['text'], 'diag-boom-secret' ) && false === strpos( $r['text'], 'diag-boom-secret' ), $rp['text'] );
+}
+$iw = $dg_ids['iframe in content'];
+$wr = $dg_wr( call( 'get_post', array( 'id' => $iw ) ) );
+check( 'R-1 fail-safe never loosens the write path: the iframe page reads as read-only and update_post still refuses it', false === ( $wr['writable'] ?? null ) && 'kses_would_alter_existing' === call( 'update_post', array( 'id' => $iw, 'title' => 'x', 'expected_modified' => mod( $iw ) ) )['reason'] );
+
+/* ---- bounded cost ---- */
+$dg_off();
+$big_ok  = raw_mk( 'Big ok', str_repeat( '<p>x</p>', 100000 ), 'page', 'publish' );
+$big_bad = raw_mk( 'Big', str_repeat( '<p>x</p>', 150000 ) . '<iframe src="https://e.example/"></iframe>', 'page', 'publish' );
+$dg_on();
+$t0  = microtime( true );
+$ok  = $dg_wr( call( 'get_post', array( 'id' => $big_ok, 'max_chars' => 1000 ) ) );
+$bad = $dg_wr( call( 'get_post', array( 'id' => $big_bad, 'max_chars' => 1000 ) ) );
+check( 'R-1 size cap: more than 1,000,000 bytes → {writable:null, reason:too_large_to_diagnose}; an 800 KB clean page is still diagnosed', array( 'writable' => null, 'reason' => 'too_large_to_diagnose' ) === $bad && array( 'writable' => true ) === $ok, json_encode( array( $ok, $bad ) ) );
+check( 'R-1 size cap: the write path is unaffected by the cap (still refuses the big iframe page)', 'kses_would_alter_existing' === $dg_refused( $big_bad ) );
+check( 'R-1 bounded cost: the two large diagnostics finish in under 5 s', microtime( true ) - $t0 < 5, (string) ( microtime( true ) - $t0 ) );
+
+/* ---- list tools and registry unchanged ---- */
+$want = $READ;
+sort( $want );
+policy();
+check( 'R-1 tool count unchanged: read-only policy lists exactly the 15 read tools', $want === ( function () { $n = listed(); sort( $n ); return $n; } )(), json_encode( listed() ) );
+policy( 'content', 'woo' );
+$lp = call( 'list_posts', array( 'post_type' => 'any' ) );
+$lw = call( 'wc_list_products', array() );
+check( 'R-1 not run in list tools: list_posts and wc_list_products carry no write_readiness', ! $lp['error'] && ! $lw['error'] && false === strpos( $lp['text'], 'write_readiness' ) && false === strpos( $lw['text'], 'write_readiness' ), substr( $lp['text'], 0, 200 ) );
+$tools = Kapp_MCP_Tools::all();
+check( 'R-1 the tool descriptions of get_post and wc_get_product mention write_readiness', false !== strpos( $tools['get_post']['desc'], 'write_readiness' ) && false !== strpos( $tools['wc_get_product']['desc'], 'write_readiness' ) );
+
+$GLOBALS['test_filters'] = $dg_saved;
 
 echo "\n$count checks, " . ( $fails ? "$fails FAILED" : 'all passed' ) . "\n";
 exit( $fails ? 1 : 0 );

@@ -8,6 +8,7 @@
  *   php zip-tool.php list <zip>
  *   php zip-tool.php compare <candidate.zip> <reference.zip>
  *   php zip-tool.php verify <zip> <staging-dir> <top-dir-name> <version>
+ *     (the main plugin file is <top-dir-name>/<top-dir-name>.php)
  *
  * Normalisation in build: entries sorted bytewise (parents before children),
  * every timestamp = the given epoch (UTC, DOS 2-second resolution), files 0644 and
@@ -199,7 +200,7 @@ function kapp_verify( $zip, $staging, $top, $version ) {
 		}
 	}
 	$check( 'every file in the ZIP is byte-identical to its source file', $same );
-	foreach ( array( 'kapp-mcp.php', 'readme.txt', 'uninstall.php' ) as $req ) {
+	foreach ( array( "$top.php", 'readme.txt', 'uninstall.php' ) as $req ) {
 		$check( "required file $top/$req present", isset( $files[ "$top/$req" ] ) );
 	}
 	$spdx = true;
@@ -213,7 +214,7 @@ function kapp_verify( $zip, $staging, $top, $version ) {
 		}
 	}
 	$check( "all $php PHP files carry SPDX-License-Identifier: GPL-3.0-or-later", $spdx && $php > 0 );
-	$main   = isset( $expected[ "$top/kapp-mcp.php" ] ) ? (string) file_get_contents( $expected[ "$top/kapp-mcp.php" ] ) : '';
+	$main   = isset( $expected[ "$top/$top.php" ] ) ? (string) file_get_contents( $expected[ "$top/$top.php" ] ) : ''; // Main file is named after the folder (kapp-mcp/kapp-mcp.php, guarded-mcp/guarded-mcp.php).
 	$readme = isset( $expected[ "$top/readme.txt" ] ) ? (string) file_get_contents( $expected[ "$top/readme.txt" ] ) : '';
 	$check( 'plugin header Version is ' . $version, 1 === preg_match( '/^ \* Version:\s+' . preg_quote( $version, '/' ) . '$/m', $main ) );
 	$check( 'KAPP_MCP_VERSION is ' . $version, false !== strpos( $main, "define( 'KAPP_MCP_VERSION', '$version' );" ) );

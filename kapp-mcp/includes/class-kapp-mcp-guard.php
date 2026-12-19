@@ -1,10 +1,10 @@
 <?php
 /**
- * KAPP MCP v0.2 safety core: site write policy, tool categories, agent identity,
+ * Guarded MCP v0.2 safety core: site write policy, tool categories, agent identity,
  * post-type allowlist, per-object capabilities, conflict detection, the
  * preview/confirmation gate and the kses request scope.
  *
- * The write policy is a site option edited only on Settings → KAPP MCP
+ * The write policy is a site option edited only on Settings → Guarded MCP
  * (manage_options + nonce + POST). Its "kapp_" prefix keeps it outside every
  * option allowlist, and the name is also on the fixed option deny list, so no
  * MCP tool can read or change it. Absent or invalid means read-only.
@@ -129,7 +129,7 @@ class Kapp_MCP_Guard {
 	public static function category_refusal( $category ) {
 		return Kapp_MCP_Policy::error(
 			'forbidden',
-			'Writes in category ' . $category . ' are disabled on this site. A site administrator can enable them under Settings → KAPP MCP.',
+			'Writes in category ' . $category . ' are disabled on this site. A site administrator can enable them under Settings → Guarded MCP.',
 			array(
 				'reason'   => 'write_disabled',
 				'category' => $category,
@@ -201,10 +201,10 @@ class Kapp_MCP_Guard {
 	 */
 	public static function admit( $category ) {
 		if ( '' === $category ) {
-			return Kapp_MCP_Policy::error( 'forbidden', 'This tool has no valid KAPP MCP category, so it is disabled.', array( 'reason' => 'no_category' ) );
+			return Kapp_MCP_Policy::error( 'forbidden', 'This tool has no valid Guarded MCP category, so it is disabled.', array( 'reason' => 'no_category' ) );
 		}
 		if ( 'disabled' === $category ) {
-			return Kapp_MCP_Policy::error( 'forbidden', 'This tool is disabled in KAPP MCP v0.2.', array( 'reason' => 'tool_disabled' ) );
+			return Kapp_MCP_Policy::error( 'forbidden', 'This tool is disabled in Guarded MCP v0.2.', array( 'reason' => 'tool_disabled' ) );
 		}
 		if ( 'read' === $category ) {
 			return current_user_can( 'read' ) ? true : Kapp_MCP_Policy::error( 'forbidden', 'This user cannot read this site.' );
@@ -534,6 +534,23 @@ class Kapp_MCP_Guard {
 	const BAD_URL_RE = '/javascript:|vbscript:|data:text\/html/';
 
 	/**
+	 * What the site's save filters (kses) would store for one post field value.
+	 * The single definition of "kses would alter": kses_check() and the
+	 * write_readiness diagnostic both use it.
+	 *
+	 * @param string $field Post field (a key of SAVE_FILTERS).
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function filtered_value( $field, $value ) {
+		$filtered = wp_slash( $value );
+		foreach ( self::SAVE_FILTERS[ $field ] as $hook ) {
+			$filtered = apply_filters( $hook, $filtered ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- core save filters listed in SAVE_FILTERS.
+		}
+		return wp_unslash( $filtered );
+	}
+
+	/**
 	 * Refuse values the site's save filters (kses) would change, before anything
 	 * is written. Divi/Gutenberg block attribute JSON that escapes <, >, & and --
 	 * passes unchanged; scripts and disallowed HTML do not.
@@ -546,11 +563,7 @@ class Kapp_MCP_Guard {
 			if ( ! isset( self::SAVE_FILTERS[ $field ] ) || ! is_string( $value ) ) {
 				continue;
 			}
-			$filtered = wp_slash( $value );
-			foreach ( self::SAVE_FILTERS[ $field ] as $hook ) {
-				$filtered = apply_filters( $hook, $filtered ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- core save filters listed in SAVE_FILTERS.
-			}
-			if ( wp_unslash( $filtered ) !== $value ) {
+			if ( self::filtered_value( $field, $value ) !== $value ) {
 				return Kapp_MCP_Policy::error(
 					'invalid_input',
 					'Not saved: the site\'s HTML filter (kses) would change this value, for example by removing a script or disallowed HTML, or by encoding a bare & as &amp;. Send the value exactly as it should be stored.',
@@ -706,16 +719,26 @@ class Kapp_MCP_Guard {
 	 * @return bool
 	 */
 	public static function comment_has_bad_url( $value ) {
+		return null !== self::comment_bad_url_at( $value );
+	}
+
+	/**
+	 * Byte offset of the first comment that comment_has_bad_url() flags.
+	 *
+	 * @param string $value Value.
+	 * @return int|null Null when no comment is flagged.
+	 */
+	public static function comment_bad_url_at( $value ) {
 		if ( ! is_string( $value ) || false === strpos( $value, '<!--' ) ) {
-			return false;
+			return null;
 		}
-		preg_match_all( '/<!--(.*?)(?:-->|\z)/s', $value, $m );
-		foreach ( $m[1] as $comment ) {
-			if ( preg_match( self::BAD_URL_RE, self::normalise_url_text( $comment ) ) ) {
-				return true;
+		preg_match_all( '/<!--(.*?)(?:-->|\z)/s', $value, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+		foreach ( $m as $comment ) {
+			if ( preg_match( self::BAD_URL_RE, self::normalise_url_text( $comment[1][0] ) ) ) {
+				return (int) $comment[0][1];
 			}
 		}
-		return false;
+		return null;
 	}
 
 	/**
@@ -729,22 +752,50 @@ class Kapp_MCP_Guard {
 	 * @return bool
 	 */
 	public static function shortcode_has_bad_url( $value ) {
+		return null !== self::shortcode_bad_url_at( $value );
+	}
+
+	/**
+	 * Byte offset of the first shortcode that shortcode_has_bad_url() flags.
+	 *
+	 * @param string $value Value.
+	 * @return int|null Null when no shortcode is flagged.
+	 */
+	public static function shortcode_bad_url_at( $value ) {
 		$end = is_string( $value ) ? strrpos( $value, ']' ) : false;
 		if ( false === $end ) {
-			return false;
+			return null;
 		}
 		// Cut at the last "]" so every "[" has a closing bracket and the scan stays linear.
-		preg_match_all( '/\[[A-Za-z][\w-]*\s[^\]]*\]/', substr( $value, 0, $end + 1 ), $tags );
-		foreach ( $tags[0] as $tag ) {
-			preg_match_all( '/[A-Za-z_][\w:-]*\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'\]]+))/', $tag, $attrs, PREG_SET_ORDER );
+		preg_match_all( '/\[[A-Za-z][\w-]*\s[^\]]*\]/', substr( $value, 0, $end + 1 ), $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+		foreach ( $tags as $tag ) {
+			preg_match_all( '/[A-Za-z_][\w:-]*\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'\]]+))/', $tag[0][0], $attrs, PREG_SET_ORDER );
 			foreach ( $attrs as $attr ) {
 				$text = implode( '', array_slice( $attr, 1 ) );
 				if ( preg_match( '/^(?:javascript:|vbscript:|data:text\/html)/', self::normalise_url_text( $text ) ) ) {
-					return true;
+					return (int) $tag[0][1];
 				}
 			}
 		}
-		return false;
+		return null;
+	}
+
+	/**
+	 * Byte offset of the first unsafe-URL comment or shortcode attribute, for the
+	 * write_readiness diagnostic. Built from the same two checks kses_check() uses
+	 * (comment_has_bad_url() and shortcode_has_bad_url() wrap the same scans).
+	 *
+	 * @param string $value Value.
+	 * @return int|null Null when the value has none.
+	 */
+	public static function bad_url_at( $value ) {
+		$at = array_filter(
+			array( self::comment_bad_url_at( $value ), self::shortcode_bad_url_at( $value ) ),
+			static function ( $v ) {
+				return null !== $v;
+			}
+		);
+		return $at ? min( $at ) : null;
 	}
 
 	/**

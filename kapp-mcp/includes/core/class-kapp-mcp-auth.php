@@ -134,13 +134,13 @@ class Kapp_MCP_Auth {
 		}
 		$error->add(
 			'kapp_mcp_agent_password_confined',
-			'This Application Password belongs to the KAPP MCP agent user and works only on the KAPP MCP endpoint.',
+			'This Application Password belongs to the Guarded MCP agent user and works only on the Guarded MCP endpoint.',
 			array( 'status' => 401 )
 		);
 	}
 
 	/**
-	 * Whether this request is exactly POST to the KAPP MCP REST route (pretty
+	 * Whether this request is exactly POST to the Guarded MCP REST route (pretty
 	 * /wp-json/ or ?rest_route= form; core resolves both into the rest_route query
 	 * var). Not REST, XML-RPC, another route, another HTTP method or an
 	 * unparsed request: false. A method override (?_method=) cannot leave the
@@ -338,14 +338,14 @@ class Kapp_MCP_Auth {
 		if ( is_wp_error( $identity ) ) {
 			return $identity;
 		}
-		// v0.2 C-1: ONLY the agent user chosen on Settings → KAPP MCP; administrators
+		// v0.2 C-1: ONLY the agent user chosen on Settings → Guarded MCP; administrators
 		// have no implicit access. No agent user designated: every request is refused.
 		$agent = self::agent_user_id();
 		if ( $agent < 1 ) {
-			return new WP_Error( 'kapp_mcp_no_agent_user', 'KAPP MCP has no agent user. A site administrator must designate one under Settings → KAPP MCP before any client can connect.', array( 'status' => 403 ) );
+			return new WP_Error( 'kapp_mcp_no_agent_user', 'Guarded MCP has no agent user. A site administrator must designate one under Settings → Guarded MCP before any client can connect.', array( 'status' => 403 ) );
 		}
 		if ( get_current_user_id() !== $agent || ! current_user_can( 'read' ) ) {
-			return new WP_Error( 'kapp_mcp_forbidden', 'This user is not allowed to use KAPP MCP. Only the agent user designated under Settings → KAPP MCP can connect.', array( 'status' => 403 ) );
+			return new WP_Error( 'kapp_mcp_forbidden', 'This user is not allowed to use Guarded MCP. Only the agent user designated under Settings → Guarded MCP can connect.', array( 'status' => 403 ) );
 		}
 		// Capability filters may themselves change the actor or blog.
 		return is_wp_error( self::$instance->identity( $request ) ) ? self::$instance->denied() : true;

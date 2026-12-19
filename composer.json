@@ -1,8 +1,8 @@
 {
     "name": "karolis01/wpmcp",
-    "description": "wpMCP — Safe WordPress & Divi MCP. Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi. This Composer file only pins the development tooling (PHPCS, WPCS); the plugin itself is the kapp-mcp/ folder and is not installed through Composer.",
+    "description": "Guarded MCP (formerly wpMCP). Self-hosted supervised MCP server for WordPress. This Composer manifest pins development tools only; the plugin is built from kapp-mcp/.",
     "type": "project",
-    "version": "0.2.0-beta.2",
+    "version": "0.2.0-beta.3",
     "license": "GPL-3.0-or-later",
     "homepage": "https://github.com/Karolis01/wpMCP",
     "authors": [

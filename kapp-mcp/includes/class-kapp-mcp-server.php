@@ -171,7 +171,7 @@ class Kapp_MCP_Server {
 					'capabilities'    => array( 'tools' => array( 'listChanged' => false ) ),
 					'serverInfo'      => array(
 						'name'    => 'kapp-mcp',
-						'title'   => 'KAPP MCP (' . wp_parse_url( home_url(), PHP_URL_HOST ) . ')',
+						'title'   => 'Guarded MCP (' . wp_parse_url( home_url(), PHP_URL_HOST ) . ')',
 						'version' => KAPP_MCP_VERSION,
 					),
 					'instructions'    => Kapp_MCP_Tools::instructions(),

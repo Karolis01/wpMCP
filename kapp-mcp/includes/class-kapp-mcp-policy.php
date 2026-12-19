@@ -98,7 +98,7 @@ class Kapp_MCP_Policy {
 		'uninstall_plugins',
 		'upload_path',
 		'upload_url_path',
-		// v0.2 S1: the write policy and agent user are editable only on Settings → KAPP MCP.
+		// v0.2 S1: the write policy and agent user are editable only on Settings → Guarded MCP.
 		'kapp_mcp_write_policy',
 		'kapp_mcp_agent_user',
 		'kapp_mcp_audit_db_version',
@@ -569,7 +569,7 @@ class Kapp_MCP_Policy {
 		$walk( $value, 0 );
 		return $found ? self::error(
 			'invalid_input',
-			'Not saved: meta values may not contain "<" through KAPP MCP.',
+			'Not saved: meta values may not contain "<" through Guarded MCP.',
 			array(
 				'field'  => $field,
 				'reason' => 'meta_value_markup',
@@ -588,7 +588,7 @@ class Kapp_MCP_Policy {
 	 */
 	public static function meta_write_check( $post_id, $key ) {
 		if ( ! self::meta_key_writable( $key ) ) {
-			return self::error( 'forbidden', 'This meta key is not writable through KAPP MCP.', array( 'reason' => 'meta_key_not_allowed' ) );
+			return self::error( 'forbidden', 'This meta key is not writable through Guarded MCP.', array( 'reason' => 'meta_key_not_allowed' ) );
 		}
 		$protected  = function_exists( 'is_protected_meta' ) ? is_protected_meta( $key, 'post' ) : ( 0 === strpos( $key, '_' ) );
 		$registered = function_exists( 'registered_meta_key_exists' )

@@ -39,14 +39,20 @@ function update_site_option( $name, $value ) {
 	$GLOBALS['b1_options'][ $name ] = $value;
 	return true;
 }
+function is_multisite() { return !empty($GLOBALS['b1_unsupported_multisite']); }
 function delete_site_option( $name ) {
 	b1_count_call( 'delete_site_option' );
+	if ( ! empty( $GLOBALS['b1_refuse_schema_delete'] ) ) { return false; }
 	unset( $GLOBALS['b1_options'][ $name ] );
 	return true;
 }
+function get_option( $name, $default = false ) {
+	b1_count_call( 'get_option' );
+	return array_key_exists( $name, $GLOBALS['b1_options'] ) ? $GLOBALS['b1_options'][$name] : $default;
+}
 // v0.2: uninstall.php also purges the site's snapshots/audit table and the
-// v0.2 policy options (Kapp_MCP_Audit::purge_site); the emulator has no get_col,
-// so only these option deletions are exercised here.
+// v0.2 policy options (Kapp_MCP_Audit::purge_site). This grants emulator
+// has no snapshot records; cleanup failure cases have a dedicated suite.
 function delete_option( $name ) {
 	b1_count_call( 'delete_option' );
 	unset( $GLOBALS['b1_options'][ $name ] );
@@ -67,7 +73,7 @@ function dbDelta( $queries ) { // phpcs:ignore
 	return array();
 }
 // Sentinels: any of these reached from a classification is a failure.
-foreach ( array( 'get_option', 'get_network_option', 'get_user_meta', 'get_metadata', 'wp_cache_get', 'wp_cache_get_multiple', 'wp_cache_set', 'wp_cache_add', 'wp_cache_delete', 'get_transient', 'get_site_transient', 'apply_filters', 'do_action' ) as $b1_fn ) {
+foreach ( array( 'get_network_option', 'get_user_meta', 'get_metadata', 'wp_cache_get', 'wp_cache_get_multiple', 'wp_cache_set', 'wp_cache_add', 'wp_cache_delete', 'get_transient', 'get_site_transient', 'apply_filters', 'do_action' ) as $b1_fn ) {
 	eval( 'function ' . $b1_fn . '() { b1_count_call( ' . var_export( $b1_fn, true ) . ' ); return false; }' ); // phpcs:ignore
 }
 
@@ -75,6 +81,9 @@ foreach ( array( 'get_option', 'get_network_option', 'get_user_meta', 'get_metad
 class B1_Fake_DB {
 	public $base_prefix   = 'wp_';
 	public $prefix        = 'wp_';
+	public $posts         = 'wp_posts';
+	public $postmeta      = 'wp_postmeta';
+	public $options       = 'wp_options';
 	public $last_error    = '';
 	public $last_result   = array();
 	public $insert_id     = 0;
@@ -113,9 +122,10 @@ class B1_Fake_DB {
 		}
 		$i   = 0;
 		$out = preg_replace_callback(
-			'/%[ds]/',
+			'/%[dsi]/',
 			function ( $m ) use ( &$i, $args ) {
 				$v = $args[ $i++ ] ?? null;
+				if ( '%i' === $m[0] ) { return '`' . str_replace( '`', '``', (string) $v ) . '`'; }
 				return '%d' === $m[0] ? (string) (int) $v : "'" . $this->esc( $v ) . "'";
 			},
 			$query
@@ -190,6 +200,11 @@ class B1_Fake_DB {
 		return $out;
 	}
 	private function exec( $sql ) {
+		if ( 0 === strpos( $sql, 'SELECT m.meta_id AS ID FROM wp_postmeta' ) ) { return $this->select( array() ); }
+		if ( preg_match( "/^SELECT option_name FROM wp_options WHERE option_name = '([^']+)' LIMIT 1$/", $sql, $m ) ) { return $this->select( array_key_exists( $m[1], $GLOBALS['b1_options'] ) ? array( array( 'option_name' => $m[1] ) ) : array() ); }
+		if ( "SELECT ID FROM wp_posts WHERE post_type = 'kapp_mcp_snapshot' LIMIT 200" === $sql ) { return $this->select( array() ); }
+		if ( 0 === strpos( $sql, 'DELETE FROM wp_options WHERE option_name LIKE ' ) ) { return 0; }
+		if ( 'DROP TABLE IF EXISTS `wp_kapp_mcp_audit`' === $sql ) { unset( $this->tables['wp_kapp_mcp_audit'] ); return true; }
 		$q  = "'((?:[^'\\\\]|\\\\.)*)'";
 		$cn = 'wp_kapp_mcp_connections';
 		if ( preg_match( "/^SELECT 1 FROM (\S+) WHERE user_id = (\d+) AND app_password_uuid = $q LIMIT 1$/", $sql, $m ) ) {

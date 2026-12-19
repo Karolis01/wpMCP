@@ -13,10 +13,10 @@ Report results with the **Beta test report** issue form, including when everythi
 ## 1. Install and verify
 
 1. Download the ZIP and its `.sha256` from the [release page](https://github.com/Karolis01/wpMCP/releases).
-2. Check them: `shasum -a 256 -c wpMCP-<version>.zip.sha256`. It must print `OK`.
+2. Check them: `shasum -a 256 -c guarded-mcp-<version>.zip.sha256`. It must print `OK`.
 3. *Plugins → Add New → Upload Plugin*, then **Activate**. Expected: it activates with no error.
 4. Create a dedicated **Editor** user (or **Shop Manager** for WooCommerce). Don't use an Administrator.
-5. *Settings → KAPP MCP*: designate that user as the agent user. Leave **every write category unchecked**.
+5. *Settings → Guarded MCP*: designate that user as the agent user. Leave **every write category unchecked**.
 6. Create an Application Password for that user, and store it as described in the README under *Connect a client*.
 
 ## 2. Read-only test
@@ -29,10 +29,10 @@ Report results with the **Beta test report** issue form, including when everythi
 ## 3. One supervised write
 
 1. Create a throw-away **draft** page in wp-admin, and note its title.
-2. On *Settings → KAPP MCP*, tick **content** only and save. Restart or reconnect your client so it sees the new tool list.
+2. On *Settings → Guarded MCP*, tick **content** only and save. Restart or reconnect your client so it sees the new tool list.
 3. Ask the agent to `get_post` that page, then to change its title with `dry_run: true`. Expected: a `from` → `to` preview, and nothing saved.
 4. Approve the real write in your client's approval prompt. Expected: the title changes, and the result includes a snapshot id.
-5. Check *Settings → KAPP MCP*: the audit log shows the write.
+5. Check *Settings → Guarded MCP*: the audit log shows the write.
 
 ## 4. Rollback test
 
@@ -60,3 +60,5 @@ Reports are handled in this order:
 6. **Feature requests** (label `enhancement`) come last. During the beta, new features are only considered when they help testers succeed with what already exists.
 
 Medium and Low security findings are fixed or documented before the next release. Beta reports (label `beta-feedback`) are read in full even when everything passed: they show which setups work.
+
+For beta.3, follow [Guarded MCP migration](GUARDED-MCP-MIGRATION.md). Confirm diagnostics show fixed reason kinds, never raw markup/values or arbitrary block-name tokens. With two copies installed verify activation refusal, notices, data preservation and safe final uninstall on a disposable staging fixture. Never delete an old beta.2 copy through Plugins while both copies are inactive.

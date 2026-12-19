@@ -1,6 +1,6 @@
 <?php
 /**
- * KAPP MCP v0.2 audit log (S9) and write limits (S10).
+ * Guarded MCP v0.2 audit log (S9) and write limits (S10).
  *
  * Audit: one row per write attempt (refusals by policy, conflict, approval or
  * limits included; pure reads and dry runs excluded) in the small table
@@ -9,7 +9,7 @@
  * secret), tool, object type and ID, the NAMES of changed fields, values only
  * for non-PII price/stock/status fields, the snapshot ID, the result code and
  * the rollback result. Retention: newest 5000 rows and at most 90 days. The
- * table is not reachable through any MCP tool; Settings → KAPP MCP shows the
+ * table is not reachable through any MCP tool; Settings → Guarded MCP shows the
  * newest 50 rows (escaped). If the table is missing or the last insert failed,
  * wp-admin shows an error notice (warning only: writes are not refused, because
  * snapshots, verification and the write policy do not depend on the audit log).
@@ -443,31 +443,105 @@ class Kapp_MCP_Audit {
 	 */
 	public static function purge_site() {
 		global $wpdb;
-		$deleted = 0;
-		if ( is_object( $wpdb ) && method_exists( $wpdb, 'get_col' ) ) {
-			for ( $i = 0; $i < 1000; $i++ ) {
-				$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s LIMIT 200", 'kapp_mcp_snapshot' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup.
-				$round = 0;
-				foreach ( (array) $ids as $id ) {
-					if ( wp_delete_post( (int) $id, true ) ) {
-						++$round;
-					}
-				}
-				$deleted += $round;
-				if ( ! $round ) {
-					break; // Nothing left, or nothing deletable: never spin.
-				}
+		if ( ! is_object( $wpdb ) || ! method_exists( $wpdb, 'query' ) ) {
+			self::purge_failed();
+		}
+		$deleted  = 0;
+		$previous = array();
+		$complete = false;
+		for ( $i = 0; $i < 1000; $i++ ) {
+			$ids = self::purge_ids( $wpdb->query( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s LIMIT 200", 'kapp_mcp_snapshot' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checked internal uninstall read.
+			if ( ! $ids ) {
+				$complete = true;
+				break;
 			}
-			$table = self::table();
-			if ( '' !== $table ) {
-				$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup of the internal audit table.
+			if ( array_intersect( $ids, $previous ) ) {
+				self::purge_failed(); // A filter can return success without removing a row.
 			}
-			// RC F-E: rate-limit, lockout and notice transients (kapp_mcp_*_<user id>) of every user.
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_kapp_mcp_' ) . '%', $wpdb->esc_like( '_transient_timeout_kapp_mcp_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- uninstall cleanup of this plugin's own transients.
+			foreach ( $ids as $id ) {
+				if ( ! wp_delete_post( $id, true ) ) {
+					self::purge_failed();
+				}
+				++$deleted;
+			}
+			$previous = $ids;
+		}
+		if ( ! $complete ) {
+			self::purge_failed();
+		}
+		self::purge_orphan_meta();
+		$table = self::table();
+		if ( '' === $table || false === $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ) || '' !== $wpdb->last_error ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checked uninstall of internal audit table.
+			self::purge_failed();
+		}
+		// RC F-E: rate-limit, lockout and notice transients (kapp_mcp_*_<user id>) of every user.
+		if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_kapp_mcp_' ) . '%', $wpdb->esc_like( '_transient_timeout_kapp_mcp_' ) . '%' ) ) || '' !== $wpdb->last_error ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checked uninstall of this plugin's own transients.
+			self::purge_failed();
 		}
 		foreach ( array( Kapp_MCP_Guard::POLICY_OPTION, Kapp_MCP_Guard::AGENT_OPTION, self::DB_VERSION_OPTION, self::FAILED_OPTION ) as $option ) {
 			delete_option( $option );
+			$result = $wpdb->query( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- verify uninstall independently of option caches.
+			if ( 0 !== $result || '' !== $wpdb->last_error || array() !== $wpdb->last_result ) {
+				self::purge_failed();
+			}
 		}
 		return array( 'snapshots' => $deleted );
+	}
+
+	/**
+	 * Check a bounded list of positive IDs against the last database result.
+	 *
+	 * @param mixed $result Return from an internal prepared SELECT with ID and LIMIT 200.
+	 * @return int[] IDs; failure stops native plugin deletion.
+	 */
+	private static function purge_ids( $result ) {
+		global $wpdb;
+		if ( ! is_int( $result ) || $result < 0 || $result > 200 || '' !== $wpdb->last_error || ! is_array( $wpdb->last_result ) || count( $wpdb->last_result ) !== $result ) {
+			self::purge_failed();
+		}
+		$ids = array();
+		foreach ( $wpdb->last_result as $row ) {
+			$id = is_object( $row ) ? ( $row->ID ?? null ) : null;
+			if ( ! is_scalar( $id ) || ! ctype_digit( (string) $id ) || (int) $id < 1 || (string) (int) $id !== (string) $id ) {
+				self::purge_failed();
+			}
+			$ids[] = (int) $id;
+		}
+		if ( count( array_unique( $ids ) ) !== count( $ids ) ) {
+			self::purge_failed();
+		}
+		return $ids;
+	}
+
+	/**
+	 * Native post deletion can leave metadata behind when a deletion is vetoed.
+	 * Clean only this plugin's four snapshot keys on orphan records; retries can
+	 * find those rows after their parent snapshot was already removed. Respect
+	 * the same metadata-by-ID deletion API and verify progress before success.
+	 */
+	private static function purge_orphan_meta() {
+		global $wpdb;
+		$previous = array();
+		for ( $i = 0; $i < 1000; $i++ ) {
+			$ids = self::purge_ids( $wpdb->query( $wpdb->prepare( "SELECT m.meta_id AS ID FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.ID IS NULL AND m.meta_key IN (%s, %s, %s, %s) ORDER BY m.meta_id LIMIT 200", '_kapp_kind', '_kapp_target', '_kapp_post_type', '_kapp_after' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checked internal orphan metadata read.
+			if ( ! $ids ) {
+				return;
+			}
+			if ( array_intersect( $ids, $previous ) ) {
+				self::purge_failed();
+			}
+			foreach ( $ids as $id ) {
+				if ( ! delete_metadata_by_mid( 'post', $id ) ) {
+					self::purge_failed();
+				}
+			}
+			$previous = $ids;
+		}
+		self::purge_failed();
+	}
+
+	/** Stop native plugin deletion, retaining the files needed to retry cleanup. */
+	private static function purge_failed() {
+		wp_die( 'Guarded MCP was not fully uninstalled: cleanup could not be verified. Some earlier cleanup may have completed. Plugin files and remaining data were kept. Check snapshot-deletion filters and database access, then retry, or restore your backup.', 'Guarded MCP', array( 'response' => 500 ) );
 	}
 }

@@ -19,7 +19,7 @@ echo "image: $img"
 out="$(kapp_docker_run "$img" -- sh -c '
 php -v | head -1
 fail=0
-suites="tests/run.php tests/unit/run.php tests/unit/kapp-v02-safety.php tests/unit/kapp-010-a.php tests/unit/kapp-044-a.php
+suites="tests/run.php tests/unit/run.php tests/unit/kapp-v02-safety.php tests/unit/kapp-copies.php tests/unit/kapp-copies-boot.php tests/unit/kapp-copies-real-boot.php tests/unit/kapp-uninstall-failures.php tests/unit/kapp-010-a.php tests/unit/kapp-044-a.php
 tests/unit/kapp-011-a1/run.php tests/unit/kapp-011-a2/run.php tests/unit/kapp-011-a3/run.php tests/unit/kapp-011-b1/run.php
 tests/unit/receipt-contract/vectors.php tests/unit/receipt-contract/r1-vectors.php"
 for t in $suites; do

@@ -441,13 +441,20 @@ class Kapp_MCP_Grants_Store {
 	 * the plugin files, F-41). Otherwise drop both tables and the version option.
 	 * B7 replaces the refusal with verified credential deletion.
 	 */
-	public static function uninstall() {
+	public static function assert_uninstall_allowed() {
 		$state = self::connection_rows_state();
 		if ( 'empty' !== $state && 'absent' !== $state ) {
-			wp_die( 'KAPP MCP was not uninstalled: KAPP connection records exist or could not be verified. Nothing was removed. Revoke and delete the bound Application Passwords first.', 'KAPP MCP', array( 'response' => 500 ) );
+			wp_die( 'Guarded MCP was not uninstalled: KAPP connection records exist or could not be verified. No further cleanup was performed and plugin files were kept; earlier cleanup may have completed. Revoke and delete the bound Application Passwords first.', 'Guarded MCP', array( 'response' => 500 ) );
 		}
+	}
+
+	/**
+	 * Remove the empty grants schema after other final-uninstall cleanup.
+	 */
+	public static function uninstall() {
+		self::assert_uninstall_allowed();
 		if ( ! self::drop_schema() ) {
-			wp_die( 'KAPP MCP could not remove its tables. Nothing else was removed; retry after checking the database.', 'KAPP MCP', array( 'response' => 500 ) );
+			wp_die( 'Guarded MCP cleanup stopped because its grants tables could not be removed. Earlier cleanup may have completed. Plugin files were kept; check the database and retry, or restore your backup.', 'Guarded MCP', array( 'response' => 500 ) );
 		}
 	}
 
@@ -467,7 +474,8 @@ class Kapp_MCP_Grants_Store {
 			return false;
 		}
 		delete_site_option( self::OPTION );
-		return true;
+		$read = self::db_read( $wpdb->query( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", self::OPTION ) ) );
+		return $read['ok'] && array() === $read['rows'];
 	}
 
 	// ------------------------------------------------------------

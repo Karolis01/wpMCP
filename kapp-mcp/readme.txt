@@ -1,27 +1,28 @@
-=== wpMCP — Safe WordPress & Divi MCP ===
-Contributors: karolis01
+=== Guarded MCP ===
 Tags: mcp, ai, woocommerce, divi, rollback
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.0-beta.2
-License: GPLv3 or later
+Stable tag: 0.2.0-beta.3
+License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi — read-only by default, scoped write permissions, preview/confirmation, snapshot before supported writes, rollback, conflict detection, audit log, no hosted relay.
+Self-hosted MCP server for AI clients: read-only by default, opt-in scoped writes, preview, snapshots, rollback and audit log. Beta.
 
 == Description ==
 
 **Beta. For supervised use only. Test on a staging copy first and keep independent backups. This beta is not claimed to be production-ready.**
 
-wpMCP turns your WordPress site into a Model Context Protocol (MCP) server. An AI client connects with a normal WordPress Application Password. By default it can only **read**. A site administrator can then switch on individual write categories.
+Guarded MCP (formerly wpMCP) turns your WordPress site into a Model Context Protocol (MCP) server. An AI client connects with a normal WordPress Application Password. By default it can only **read**. A site administrator can then switch on individual write categories.
 
 **What it does**
+
+* Read-only stored-content diagnostics on get_post and wc_get_product: field, fixed markup kinds, byte offsets and known/registered block names. No raw markup or attribute values. Diagnostic failure or >1 MB returns unknown; write permissions and policy are checked separately.
 
 * Read-only by default. A fresh install exposes read tools only.
 * Opt-in write categories (content, publish, WooCommerce, settings, destructive), all off by default, set by an administrator on the settings page and never by an MCP tool.
 * One designated agent user with its own Application Password. Only that user can connect; administrators have no implicit access. Use an Editor or Shop Manager, not an Administrator.
-* The agent user's Application Passwords work only on the wpMCP endpoint. WordPress refuses them on core REST and XML-RPC, so they cannot be used to go around the write policy.
+* The agent user's Application Passwords work only on the Guarded MCP endpoint. WordPress refuses them on core REST and XML-RPC, so they cannot be used to go around the write policy.
 * Writes to posts, pages, layouts and products are refused, with nothing saved, if WordPress filtering would change any field of the saved record.
 * A snapshot before every supported write, read-back verification afterwards, and rollback.
 * Preview (`dry_run`) and confirmation (`confirm`) for writes, and conflict detection so a human edit is not silently overwritten.
@@ -46,7 +47,7 @@ wpMCP is not affiliated with or endorsed by WordPress, the WordPress Foundation 
 
 == Installation ==
 
-1. Upload the plugin ZIP through **Plugins → Add New → Upload Plugin**, (the ZIP is named `wpMCP-0.2.0-beta.2.zip`; its folder is `kapp-mcp`), or place the `kapp-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS.
+1. For a new install, upload `guarded-mcp-0.2.0-beta.3.zip` through **Plugins → Add New → Upload Plugin**, or place its `guarded-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS. Existing `kapp-mcp` installs must FIRST update in place with `wpMCP-0.2.0-beta.3.zip` using "Replace current with uploaded"; do not uninstall to update. Follow the migration section before switching folders or deleting a copy.
 2. Create a dedicated user with the **Editor** or **Shop Manager** role.
 3. Go to **Settings → KAPP MCP**, choose that user as the agent user and save. Leave all write categories off. Until an agent user is designated, every MCP request is refused.
 4. Create an Application Password for that user under **Users → (agent user) → Edit**.
@@ -58,7 +59,7 @@ wpMCP gives an AI agent access to your site, so report vulnerabilities privately
 
 == Uninstall ==
 
-Deactivating removes nothing. Deleting the plugin removes its snapshots, audit log, options, tables and rate-limit transients. It does not reverse changes the agent made to your content, and it does not remove Application Passwords: revoke them under **Users → (agent user) → Edit**. Take a backup first if you want to keep the audit log.
+Deactivating removes nothing. Update older copies to beta.3 before deleting either copy. Deleting the last copy removes its snapshots, audit log, options, tables and rate-limit transients. It does not reverse changes the agent made to your content, and it does not remove Application Passwords: revoke them under **Users → (agent user) → Edit**. Take a backup first if you want to keep the audit log.
 
 == Frequently Asked Questions ==
 
@@ -80,13 +81,16 @@ Divi 5.20.1 is the only Divi version exercised. Other Divi versions, including D
 
 = What does uninstalling remove? =
 
-Deactivating removes nothing. Deleting the plugin removes its snapshots, audit log, options, tables and rate-limit transients. It does not remove Application Passwords. Revoke those under **Users → (the agent user) → Edit → Application Passwords**.
+Deactivating removes nothing. Update older copies to beta.3 before deleting either copy. Deleting the last copy removes its snapshots, audit log, options, tables and rate-limit transients. It does not remove Application Passwords. Revoke those under **Users → (the agent user) → Edit → Application Passwords**.
 
 = How do I report a security issue? =
 
 Privately, through GitHub private vulnerability reporting: https://github.com/Karolis01/wpMCP/security/advisories/new . Public issues (https://github.com/Karolis01/wpMCP/issues) are only for non-sensitive reports.
 
 == Changelog ==
+
+= 0.2.0-beta.3 =
+* Renames the plugin to Guarded MCP, adds read-only content diagnostics and preserves shared data when removing one of two updated copies.
 
 = 0.2.0-beta.2 =
 * An administrator now sees a warning when the audit log is not recording (missing table or failed insert). Writes are not refused.
@@ -101,7 +105,7 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 = 0.2.0-beta.1 =
 * Read-only by default; opt-in write categories.
 * One designated agent user (no implicit administrator access) and capability checks.
-* The agent user's Application Passwords work only on the wpMCP endpoint.
+* The agent user's Application Passwords work only on the Guarded MCP endpoint.
 * Whole-record filtering check before every save of a post, page, layout or product.
 * Snapshot, verify and rollback for supported writes.
 * Preview, confirmation and conflict detection.
@@ -111,8 +115,15 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 
 == Upgrade Notice ==
 
+= 0.2.0-beta.3 =
+Update kapp-mcp in place with the legacy ZIP before switching folders. Back up first and follow the migration instructions before deleting any copy.
+
 = 0.2.0-beta.2 =
 Maintenance beta. Fixes the 5-minute write lockout on sites without a persistent object cache, and tightens several checks (un-trashing needs the destructive category, unsafe URLs in shortcode attributes are refused). Supervised use only; test on staging first.
 
 = 0.2.0-beta.1 =
 Beta, for supervised use only. Test on staging first. All write tools are off until a site administrator enables a category.
+
+== Guarded MCP migration ==
+
+The guarded-mcp ZIP is for new installs. Existing kapp-mcp installs should FIRST update in place with the wpMCP-0.2.0-beta.3 ZIP. Both packages share settings, agent user, snapshots and audit log; they differ only in folder/main-file names. Then install guarded-mcp, deactivate kapp-mcp, activate guarded-mcp and verify the saved data. Delete the old copy only after it has the beta.3 safe uninstaller, or remove its folder through a file manager without running its old uninstaller. Never delete an old beta.2 copy through Plugins while both copies are inactive: its old code cannot be protected by an inactive new plugin. Final uninstall of the last copy deletes this plugin data; WordPress users and their Application Passwords remain native WordPress data. Keep independent backups.

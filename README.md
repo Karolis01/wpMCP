@@ -1,14 +1,14 @@
-# wpMCP — Safe WordPress & Divi MCP
+# Guarded MCP
 
 > Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi — read-only by default, scoped write permissions, preview/confirmation, snapshot before supported writes, rollback, conflict detection, audit log, no hosted relay.
 
-**Status: 0.2.0-beta.2 — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
+**Status: 0.2.0-beta.3 candidate — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
 
-![wpMCP demo: a read-only start, a previewed change, a snapshot and an undo](docs/media/demo.gif)
+![Earlier wpMCP fixture demo: a read-only start, a previewed change, a snapshot and an undo](docs/media/demo.gif)
 
-*Demo (if the image does not load): a fresh install is read-only. After a site administrator ticks one write category, the agent shows a preview of a change, applies it with a snapshot taken first, and the change can be undone with `restore_snapshot`.*
+*Earlier fixture demo (the settings label predates Guarded MCP; if the image does not load): a fresh install is read-only. After a site administrator ticks one write category, the agent shows a preview of a change, applies it with a snapshot taken first, and the change can be undone with `restore_snapshot`.*
 
-wpMCP is a WordPress plugin that turns your site into a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI client connects to it with a normal WordPress Application Password and can read your pages, Divi 5 layouts, Theme Builder templates, a few allow-listed settings, and WooCommerce products. After you opt in, it can also make a small set of supervised changes.
+Guarded MCP (formerly wpMCP) is a WordPress plugin that turns your site into a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI client connects to it with a normal WordPress Application Password and can read your pages, Divi 5 layouts, Theme Builder templates, a few allow-listed settings, and WooCommerce products. After you opt in, it can also make a small set of supervised changes.
 
 - **Read-only until you say otherwise.** A fresh install exposes only read tools.
 - **Self-hosted.** Your AI client talks straight to your site. There is no wpMCP service, relay or account in between.
@@ -27,13 +27,13 @@ See the [tested matrix](#tested-matrix) for what has actually been exercised.
 
 Do this on **staging**.
 
-1. **Download** `wpMCP-0.2.0-beta.2.zip` and `wpMCP-0.2.0-beta.2.zip.sha256` from the [latest release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
+1. **When beta.3 is published**, download `guarded-mcp-0.2.0-beta.3.zip` and `guarded-mcp-0.2.0-beta.3.zip.sha256` from the [beta.3 release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
    ```sh
-   shasum -a 256 -c wpMCP-0.2.0-beta.2.zip.sha256   # or: sha256sum -c wpMCP-0.2.0-beta.2.zip.sha256
+   shasum -a 256 -c guarded-mcp-0.2.0-beta.3.zip.sha256   # or: sha256sum -c guarded-mcp-0.2.0-beta.3.zip.sha256
    ```
-2. **Install:** *Plugins → Add New → Upload Plugin*, choose the ZIP, then **Activate**. The plugin folder is `kapp-mcp/` (see [Internal names](#internal-names)).
+2. **Install:** *Plugins → Add New → Upload Plugin*, choose the ZIP, then **Activate**. The new-install plugin folder is `guarded-mcp/`. Existing `kapp-mcp/` installations must first use the legacy-folder update ZIP and follow the [migration steps](docs/GUARDED-MCP-MIGRATION.md); do not uninstall to update.
 3. **Create a dedicated agent user:** *Users → Add New*. Use role **Editor** (content) or **Shop Manager** (content + WooCommerce). Do not use an Administrator.
-4. **Designate it:** *Settings → KAPP MCP*, pick that user as the agent user and save. Leave every write category unchecked. Until an agent user is designated, **every** MCP request is refused, administrators included; only the designated user can connect.
+4. **Designate it:** *Settings → Guarded MCP*, pick that user as the agent user and save. Leave every write category unchecked. Until an agent user is designated, **every** MCP request is refused, administrators included; only the designated user can connect.
 5. **Create an Application Password** for that user: *Users → (agent user) → Edit → Application Passwords*, name it after the client (for example `claude-code-laptop`). Copy it once. WordPress never shows it again.
 6. **Connect a client** (next section).
 
@@ -138,8 +138,8 @@ Treat everything the agent reads as untrusted. See [prompt injection](#prompt-in
 |---|---|
 | **Read-only by default** | The site option `kapp_mcp_write_policy` is empty on a fresh install. An absent or invalid value means no writes. |
 | **Write categories** | A site admin turns on only what is needed (table below). `settings` and `destructive` are off by default, like every other category. Disabled write tools are hidden from the tool list and refused with `forbidden` if called anyway. |
-| **Admin-only policy** | The policy can be changed only on *Settings → KAPP MCP*, by a user with `manage_options`, with a nonce. No MCP tool can change it, and the option is off-limits to the option tools. The enabled categories are visible to the client in the server instructions and the tool list. |
-| **One designated agent user** | Only the agent user designated on *Settings → KAPP MCP* can connect. Administrators have no implicit access, and with no agent user every request is refused. Use an **Editor** or **Shop Manager** with their own Application Password per client. Every write also needs the matching WordPress capability on that object (for example `edit_post`, `publish_posts`, `delete_post`). |
+| **Admin-only policy** | The policy can be changed only on *Settings → Guarded MCP*, by a user with `manage_options`, with a nonce. No MCP tool can change it, and the option is off-limits to the option tools. The enabled categories are visible to the client in the server instructions and the tool list. |
+| **One designated agent user** | Only the agent user designated on *Settings → Guarded MCP* can connect. Administrators have no implicit access, and with no agent user every request is refused. Use an **Editor** or **Shop Manager** with their own Application Password per client. Every write also needs the matching WordPress capability on that object (for example `edit_post`, `publish_posts`, `delete_post`). |
 | **Credential confined to MCP** | The agent user's Application Passwords authenticate only on `POST /wp-json/kapp-mcp/v1/mcp`. On any other REST route WordPress answers `401`, and on XML-RPC the login is refused with a fault, so the credential cannot bypass the write policy through core APIs. Cookie logins are not affected. |
 | **No `unfiltered_html`** | During MCP requests the agent's content is filtered like an ordinary Editor's, so `<script>` and similar are stripped. Before any save of a post, page, layout or product, wpMCP checks the **whole resulting record** (title, content, excerpt and filtered content; for products the name, description, short description and filtered content), not just the fields being changed. If filtering would change any of them, the write is refused with `invalid_input` and nothing is written. Links with `javascript:`, `vbscript:` or `data:text/html` inside block-comment attributes are refused too. Option values and Additional CSS are not covered by the whole-record check (see Limitations). |
 | **Post-type allowlist** | Generic post tools reach only `post`, `page`, Divi layout and template types, and (read-only) `product`. Orders, coupons, privacy requests, menus, attachments and internal records answer `not_found`. |
@@ -183,7 +183,7 @@ Anything the agent reads (post text, product descriptions, option values) can co
 
 1. *Users → (agent user) → Edit → Application Passwords → Revoke.* The client stops working immediately.
 2. Remove the value from your keychain or secret manager and restart any running client.
-3. To pause writes without revoking: uncheck all write categories on *Settings → KAPP MCP*.
+3. To pause writes without revoking: uncheck all write categories on *Settings → Guarded MCP*.
 
 Changing the designated agent user also cuts the old user off from MCP at once. Note that the old user's Application Passwords then work on core REST again, so revoke them too.
 
@@ -247,7 +247,7 @@ Please read these before connecting a real site.
 - No bulk tools. No theme or plugin file editing.
 - Content that WordPress strips for users without `unfiltered_html`, such as `<script>` or iframes, can't be written through wpMCP.
 - **Divi coverage is narrow.** Divi 5.20.1 is the only Divi version exercised; Divi 4 and other Divi 5 versions are untested. Block markup is checked for well-formedness and against the filtering and URL rules above, not for how Divi renders it.
-- **Existing content that WordPress filtering would change is read-only through wpMCP.** WordPress re-filters the whole record on every save, and every wpMCP write must be restorable from its snapshot. If any stored field (title, content, excerpt, filtered content) of a page, post, Divi layout or product already contains markup that kses would rewrite, **every** wpMCP write to it is refused with `invalid_input` (reason `kses_would_alter_existing`) before any snapshot or write: field updates (even title-, status- or price-only), `replace_in_post`, `divi_edit_block` (even an edit that would replace the offending block), `update_post_meta`, `wc_save_product`, trashing it, and restoring snapshots of it. Examples: an `<iframe>`, `<form>` or `<script>` saved by an administrator, a raw `<` inside block JSON, a bare `&` in a title or description (kses turns it into `&amp;`), or `target="_blank"` links without `rel="noopener"` (WordPress adds it). Edit such objects in the WordPress or Divi editor. (Additional CSS is handled separately, see below.)
+- **Existing content that WordPress filtering would change is read-only through wpMCP.** WordPress re-filters the whole record on every save, and every wpMCP write must be restorable from its snapshot. If any stored field (title, content, excerpt, filtered content) of a page, post, Divi layout or product already contains markup that kses would rewrite, **every** wpMCP write to it is refused with `invalid_input` (reason `kses_would_alter_existing`) before any snapshot or write: field updates (even title-, status- or price-only), `replace_in_post`, `divi_edit_block` (even an edit that would replace the offending block), `update_post_meta`, `wc_save_product`, trashing it, and restoring snapshots of it. Examples: an `<iframe>`, `<form>` or `<script>` saved by an administrator, a raw `<` inside block JSON, or a bare `&` in a title or description (kses turns it into `&amp;`). Edit such objects in the WordPress or Divi editor. `get_post` and `wc_get_product` return a `write_readiness` field that reports whether the stored record passes the save-filter checks and, when it cannot, which field and what kind of markup (for example `removed_tag:iframe` or `encoded_ampersand`) cause it, so you can find it before trying a write. It never returns the markup itself. Block names are returned only from a fixed known set or the site’s registered block metadata; arbitrary content-supplied names are withheld. This is content readiness, not permission: category, account, capability and conflict checks still apply. (Additional CSS is handled separately, see below.)
 - **Page templates are validated.** `_wp_page_template` (through `update_post_meta`, or `template` on `update_post` and `create_post`) must be `default` or a template the active theme offers for that post type; anything else is refused with `invalid_input` (reason `invalid_template`). If an object's stored template is one the theme no longer offers, WordPress fails every save of it, so writes that re-save it are refused with `invalid_input` (reason `invalid_stored_template`) until you set a valid template (for example with `update_post_meta` to `default`).
 - **Deleting the only block inside a container is refused.** WordPress rewrites the resulting empty pair `<!-- wp:x --><!-- /wp:x -->` to `<!-- wp:x /-->`, so `divi_edit_block` with `delete` there fails closed. Replacing or inserting works.
 - **Raw CSS/JS meta is read-only.** `_et_pb_custom_css` (Divi page custom CSS) can be read but not written, and post meta values containing `<` are refused.
@@ -269,7 +269,7 @@ Please read these before connecting a real site.
 
 **Deactivate** (*Plugins → Deactivate*): the MCP endpoint goes away. **Nothing is deleted:** settings, write policy, snapshots, audit log and tables all stay, and come back on reactivation.
 
-**Uninstall** (*Plugins → Delete*): removes the plugin files and its data:
+**Uninstall** (*Plugins → Delete*) removes shared data only when deleting the last beta.3 copy. Update older copies first as described in the [migration steps](docs/GUARDED-MCP-MIGRATION.md). Final uninstall removes the following data.
 
 - all snapshots,
 - the audit log,
@@ -293,11 +293,12 @@ Take a backup first if you want to keep any snapshots or the audit log. Uninstal
 
 ## Internal names
 
-The product is called wpMCP, but this release keeps its legacy internal identifiers so that nothing changes under existing installs. The plugin folder (`kapp-mcp/`) and main file (`kapp-mcp.php`), the options and database tables, the PHP classes, the REST route `/wp-json/kapp-mcp/v1/mcp`, hooks and filters, and the MCP tool names use the legacy `kapp_mcp` / `kapp-mcp` identifiers, and the settings page appears as *Settings → KAPP MCP*. These are not renamed in this release.
+The display name is **Guarded MCP**. New installs use `guarded-mcp/guarded-mcp.php`; an additional `wpMCP-0.2.0-beta.3.zip` preserves `kapp-mcp/kapp-mcp.php` for safe in-place updates. Options, tables, classes, hooks, REST `/wp-json/kapp-mcp/v1/mcp`, the settings-page URL and public tool names retain their `kapp_mcp` identifiers. Follow the [mandatory migration steps](docs/GUARDED-MCP-MIGRATION.md), especially before deleting an older copy.
 
 ## Documentation
 
-- [Release notes for 0.2.0-beta.2](docs/RELEASE-NOTES-v0.2.0-beta.2.md) ([earlier: 0.2.0-beta.1](docs/RELEASE-NOTES-v0.2.0-beta.1.md))
+- [Release notes for 0.2.0-beta.3](docs/RELEASE-NOTES-v0.2.0-beta.3.md)
+- [Earlier release notes for 0.2.0-beta.2](docs/RELEASE-NOTES-v0.2.0-beta.2.md) ([earlier: 0.2.0-beta.1](docs/RELEASE-NOTES-v0.2.0-beta.1.md))
 - [Using wpMCP on a client store](docs/CLIENT-STORE-SAFETY.md)
 - [Security policy and how to report a vulnerability](SECURITY.md)
 - [Changelog](CHANGELOG.md)

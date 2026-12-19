@@ -2,7 +2,16 @@
 
 All notable changes to wpMCP are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.0-beta.3] — candidate (2026-12-18)
+
+### Changed
+
+- Guarded MCP display name and guarded-mcp package for new installs; legacy-folder package for safe in-place upgrades. Internal identifiers and REST route retained. Duplicate activation refuses safely; uninstall preserves shared data while another copy remains. Old beta.2 uninstaller deletion is blocked when the new guard runs; upgrading the legacy copy first is mandatory for safe UI deletion even with both copies inactive.
+- Diagnostics withhold arbitrary content-supplied tag, attribute and block names. Fixed vocabularies/registered block metadata prevent token leakage. Native WordPress/Divi/Woo beta.3 release gates are pending.
+
+### Added
+
+- **`write_readiness` on `get_post` and `wc_get_product`: "why is this read-only?"** Each read now says whether wpMCP can write to the object: `{"writable": true}`, or `{"writable": false, "reason": …, "fields": [{"field", "kinds", "first_difference_at", "block"}], "hint": …}` naming the stored field and the kind of markup (`removed_tag:iframe`, `removed_attribute:onclick`, `added_rel_noopener`, `encoded_ampersand`, `encoded_lt_gt`, `unsafe_url_scheme`, `other`) that WordPress filtering would change, with the byte offset and, for block content, the block name. It uses the write path's own checks, so it cannot disagree with a refused write, and covers `kses_would_alter_existing`, unsafe URL schemes in stored content and `invalid_stored_template`. It never returns content, attribute values or URLs, writes nothing (no options, transients, snapshots or audit rows), and if the diagnostic fails or the stored text exceeds 1 MB the read still succeeds with `writable: null` and a reason (`diagnostic_failed`, `too_large_to_diagnose`). It is not run in `list_posts` or `wc_list_products`. The number of tools is unchanged; making such objects writable is not part of this change.
 
 ### Tested (no code change)
 

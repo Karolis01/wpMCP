@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings → KAPP MCP: write policy (v0.2 S1), agent user (S2), the newest audit
+ * Settings → Guarded MCP: write policy (v0.2 S1), agent user (S2), the newest audit
  * entries (S9), the endpoint and credential-safe client guidance. Changes are
  * saved only through admin-post.php with manage_options and a nonce. This page
  * never collects, stores or shows credentials.
@@ -36,7 +36,7 @@ class Kapp_MCP_Admin {
 	 * Register the page.
 	 */
 	public static function register() {
-		add_options_page( 'KAPP MCP', 'KAPP MCP', 'manage_options', 'kapp-mcp', array( __CLASS__, 'render' ) );
+		add_options_page( 'Guarded MCP', 'Guarded MCP', 'manage_options', 'kapp-mcp', array( __CLASS__, 'render' ) );
 	}
 
 	/**
@@ -56,7 +56,7 @@ class Kapp_MCP_Admin {
 		if ( ! current_user_can( 'manage_options' ) || '' === Kapp_MCP_Audit::problem() ) {
 			return;
 		}
-		echo '<div class="notice notice-error"><p><strong>KAPP MCP audit log is not recording.</strong> The audit table is missing or the last write could not be logged, so write attempts may be unaudited. Writes are still allowed and protected by snapshots. Reactivate the plugin or check that the database user may create tables.</p></div>';
+		echo '<div class="notice notice-error"><p><strong>Guarded MCP audit log is not recording.</strong> The audit table is missing or the last write could not be logged, so write attempts may be unaudited. Writes are still allowed and protected by snapshots. Reactivate the plugin or check that the database user may create tables.</p></div>';
 	}
 
 	/**
@@ -64,7 +64,7 @@ class Kapp_MCP_Admin {
 	 */
 	public static function save() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html( 'You are not allowed to change KAPP MCP settings.' ), 403 );
+			wp_die( esc_html( 'You are not allowed to change Guarded MCP settings.' ), 403 );
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
 		if ( 'POST' !== $method ) {
@@ -138,7 +138,7 @@ class Kapp_MCP_Admin {
 		}
 		?>
 		<div class="wrap">
-			<h1>KAPP MCP <?php echo esc_html( KAPP_MCP_VERSION ); ?></h1>
+			<h1>Guarded MCP <?php echo esc_html( KAPP_MCP_VERSION ); ?></h1>
 			<?php if ( $saved ) : ?>
 				<div class="notice notice-success"><p>Settings saved.</p></div>
 			<?php endif; ?>
@@ -146,7 +146,7 @@ class Kapp_MCP_Admin {
 			<?php if ( ! $agent_user ) : ?>
 				<div class="notice notice-error"><p><strong>No agent user is designated, so every MCP request is refused.</strong> Choose one under "2. Agent user" below.</p></div>
 			<?php elseif ( $agent_admin ) : ?>
-				<div class="notice notice-warning"><p><strong>The agent user is an administrator. This is not recommended.</strong> Its Application Passwords work only on the KAPP MCP endpoint, but an administrator account can still do anything in its own browser session and through any other credential it has. Use a dedicated Editor or Shop Manager account instead.</p></div>
+				<div class="notice notice-warning"><p><strong>The agent user is an administrator. This is not recommended.</strong> Its Application Passwords work only on the Guarded MCP endpoint, but an administrator account can still do anything in its own browser session and through any other credential it has. Use a dedicated Editor or Shop Manager account instead.</p></div>
 			<?php endif; ?>
 
 			<h2>1. Write policy</h2>
@@ -173,7 +173,7 @@ class Kapp_MCP_Admin {
 
 				<h2>2. Agent user</h2>
 				<p>Only this one account can connect; administrators have no implicit access. With no agent user, every MCP request is refused. Use a dedicated, less privileged account (for example an Editor for content, or a Shop Manager for content and WooCommerce). An administrator can be chosen, but this is not recommended.</p>
-				<p>The agent user's Application Passwords work <strong>only</strong> on the KAPP MCP endpoint: WordPress refuses them on every other REST API route and on XML-RPC. Its browser (cookie) sessions are not affected. Every write still needs that account's own WordPress permission for the object, and HTML is always filtered (no scripts) for MCP requests.</p>
+				<p>The agent user's Application Passwords work <strong>only</strong> on the Guarded MCP endpoint: WordPress refuses them on every other REST API route and on XML-RPC. Its browser (cookie) sessions are not affected. Every write still needs that account's own WordPress permission for the object, and HTML is always filtered (no scripts) for MCP requests.</p>
 				<p><label for="kapp-mcp-agent-user">Agent user</label>
 					<select id="kapp-mcp-agent-user" name="kapp_mcp_agent_user">
 						<option value="0" <?php selected( 0, $agent ); ?>>None (MCP disabled)</option>
@@ -230,7 +230,7 @@ class Kapp_MCP_Admin {
 				<p>Designate an agent user first, then create a separate, clearly named Application Password for each client connection in that account's profile.</p>
 			<?php endif; ?>
 			<p>Put the password only in your local secret manager or a supported masked secret prompt. Never paste it into this page, an AI conversation, a shell command, shell history or a shared configuration file, and do not export it into the environment of a shell that the AI agent itself can use. Follow the current <a href="https://code.claude.com/docs/en/mcp">Claude Code MCP documentation</a> or <a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli">Codex MCP documentation</a>.</p>
-			<p>Be realistic: an AI agent that runs on your computer with shell or file access can usually read any credential stored there. What bounds the damage is that this password works only on the KAPP MCP endpoint and that the write policy above limits what KAPP will do.</p>
+			<p>Be realistic: an AI agent that runs on your computer with shell or file access can usually read any credential stored there. What bounds the damage is that this password works only on the Guarded MCP endpoint and that the write policy above limits what KAPP will do.</p>
 			<p>To disconnect, revoke the named Application Password in the same profile and remove its value from your client. This page does not collect, store or show credentials.</p>
 		</div>
 		<?php

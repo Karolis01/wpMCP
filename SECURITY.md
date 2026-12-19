@@ -1,6 +1,6 @@
 # Security policy
 
-wpMCP gives an AI agent access to a WordPress site, so we take security reports seriously. wpMCP 0.2.0-beta.2 is a beta for supervised use; see the [README](README.md).
+Guarded MCP (formerly wpMCP) gives an AI agent access to a WordPress site, so we take security reports seriously. Version 0.2.0-beta.3 is a release candidate for supervised use, pending release gates; see the [README](README.md).
 
 ## Reporting a vulnerability
 
@@ -15,7 +15,8 @@ We will acknowledge your report, keep you informed until it is resolved, and cre
 
 | Version | Supported |
 |---|---|
-| 0.2.0-beta.2 | Yes. Beta, supervised use only. |
+| 0.2.0-beta.3 | Release candidate, not yet published. Supervised staging use only. |
+| 0.2.0-beta.2 | Latest published beta until beta.3 passes its release gates. Supervised use only. |
 | 0.2.0-beta.1 | No. Upgrade to 0.2.0-beta.2 (it fixes the write lockout on sites without a persistent object cache). |
 | Earlier builds | **No.** An earlier 0.1.0 was an unreleased internal prototype with no write policy. Do not use. |
 
@@ -25,7 +26,7 @@ Only the latest release receives fixes during the beta.
 
 **In scope**
 
-- The wpMCP plugin (folder `kapp-mcp/`) and the release ZIP.
+- The Guarded MCP plugin: `guarded-mcp/` for new installs, `kapp-mcp/` for legacy in-place updates, and both corresponding release ZIPs. See the [migration instructions](docs/GUARDED-MCP-MIGRATION.md) before removing a copy.
 - Bypassing the write policy, the agent-user restriction or the post-type allowlist.
 - Using the agent user's Application Password anywhere other than the wpMCP endpoint (core REST, XML-RPC or another route).
 - A wpMCP write that changes or strips a stored field it was not asked to change.

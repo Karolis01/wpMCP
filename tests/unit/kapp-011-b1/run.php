@@ -16,6 +16,10 @@ ini_set( 'display_errors', '1' );
 mt_srand( 11011 );
 define( 'ABSPATH', __DIR__ . '/' );
 
+// This suite models final uninstall with no other installed copy. Coexistence
+// and duplicate bootstrap behaviour are covered by kapp-copies*.php separately.
+define( 'WP_PLUGIN_DIR', __DIR__ );
+
 $root = dirname( __DIR__, 3 );
 require __DIR__ . '/fakedb.php';
 $GLOBALS['wpdb'] = new B1_Fake_DB();
@@ -271,6 +275,10 @@ $set = function ( $with_row ) use ( $A, $now, $opt ) {
 $intact = function () use ( $db, $opt ) {
 	return isset( $db->tables['wp_kapp_mcp_connections'], $db->tables['wp_kapp_mcp_connection_audit'] ) && '1' === ( $GLOBALS['b1_options'][ $opt ] ?? null );
 };
+$set( false );
+$GLOBALS['b1_unsupported_multisite']=true;
+b1_check('unsupported final network cleanup refuses before any grants deletion', 'died' === $run_uninstall() && $intact());
+$GLOBALS['b1_unsupported_multisite']=false;
 $set( true );
 b1_check( 'rows present: wp_die before anything is dropped', 'died' === $run_uninstall() && $intact() && 1 === count( $db->tables['wp_kapp_mcp_connections'] ) );
 $set( true );
@@ -299,6 +307,11 @@ $db->fault = function ( $sql ) {
 };
 b1_check( 'drop failure: wp_die and the option is kept', 'died' === $run_uninstall() && '1' === ( $GLOBALS['b1_options'][ $opt ] ?? null ) );
 $db->fault = null;
+$set(false);
+$GLOBALS['b1_refuse_schema_delete'] = true;
+b1_check('schema option delete refusal stops final uninstall with option preserved', 'died' === $run_uninstall() && '1' === ($GLOBALS['b1_options'][$opt] ?? null));
+$GLOBALS['b1_refuse_schema_delete'] = false;
+b1_check('schema option cleanup retry succeeds after tables are already gone', 'completed' === $run_uninstall() && !isset($GLOBALS['b1_options'][$opt]));
 $src_un = (string) file_get_contents( $root . '/kapp-mcp/uninstall.php' );
 b1_check( 'uninstall.php starts with the WP_UNINSTALL_PLUGIN guard', 1 === preg_match( "/\*\/\s*defined\( 'WP_UNINSTALL_PLUGIN' \) \|\| exit;/", $src_un ) );
 
