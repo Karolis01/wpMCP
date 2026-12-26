@@ -3,7 +3,7 @@
  * Plugin Name:       Guarded MCP
  * Plugin URI:        https://github.com/Karolis01/wpMCP
  * Description:       Beta MCP server for supervised use (formerly wpMCP): lets an MCP client (e.g. Claude Code) read this site, and — only for the write categories a site administrator enables — edit posts, pages, Divi 5 layouts, selected settings and simple WooCommerce products, with undo snapshots, previews and an audit log. Read-only by default. No external service.
- * Version:           0.2.0-beta.3
+ * Version:           0.2.0-beta.4
  * Requires at least: 7.1
  * Requires PHP:      8.2
  * Author:            Karolis Juzulenas
@@ -40,7 +40,7 @@ if ( defined( 'KAPP_MCP_VERSION' ) ) {
 	return;
 }
 
-define( 'KAPP_MCP_VERSION', '0.2.0-beta.3' );
+define( 'KAPP_MCP_VERSION', '0.2.0-beta.4' );
 define( 'KAPP_MCP_DIR', __DIR__ );
 define( 'KAPP_MCP_FILE', __FILE__ );
 

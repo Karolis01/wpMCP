@@ -187,6 +187,24 @@ class Kapp_MCP_Snapshots {
 	}
 
 	/**
+	 * Whether this site has a trash. Without one WordPress deletes for good.
+	 *
+	 * @return bool
+	 */
+	public static function has_trash() {
+		return ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS;
+	}
+
+	/**
+	 * The refusal of an undo that would delete the post for good.
+	 *
+	 * @return WP_Error
+	 */
+	private static function no_trash() {
+		return Kapp_MCP_Policy::error( 'forbidden', 'The trash is disabled on this site (EMPTY_TRASH_DAYS = 0), so WordPress would delete the post for good. Refused; nothing was changed.' );
+	}
+
+	/**
 	 * Delete an unused snapshot record (only records of this plugin).
 	 *
 	 * @param int $snapshot_id Snapshot id.
@@ -301,61 +319,22 @@ class Kapp_MCP_Snapshots {
 	 * @param string $target Target just written.
 	 */
 	private static function prune( $target ) {
+		global $wpdb;
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - self::MIN_AGE );
-		$base   = array(
-			'post_type'        => self::CPT,
-			'post_status'      => 'private',
-			'fields'           => 'ids',
-			'orderby'          => 'ID',
-			'order'            => 'DESC',
-			'no_found_rows'    => true,
-			'suppress_filters' => true,
-		);
+		// Asked of the database itself: get_posts() lets other plugins and themes add posts of
+		// their own to the answer, and what is found here is deleted for good.
 		$scopes = array(
-			array(
-				self::KEEP_PER_TARGET,
-				array(
-					'meta_key'   => '_kapp_target', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- bounded internal retention query.
-					'meta_value' => (string) $target, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- bounded internal retention query.
-				),
-			),
-			array( self::KEEP_TOTAL, array() ),
+			array( self::KEEP_PER_TARGET, (string) $target ),
+			array( self::KEEP_TOTAL, '' ), // Any target.
 		);
-		foreach ( $scopes as $scope ) {
-			list( $keep, $extra ) = $scope;
-			$floor                = get_posts(
-				array_merge(
-					$base,
-					$extra,
-					array(
-						'offset'         => $keep - 1,
-						'posts_per_page' => 1,
-					)
-				)
-			);
+		foreach ( $scopes as list( $keep, $only ) ) {
+			$floor = (int) $wpdb->get_var( $wpdb->prepare( "SELECT p.ID FROM %i p WHERE p.post_type = %s AND p.post_status = 'private' AND ( %s = '' OR EXISTS ( SELECT 1 FROM %i m WHERE m.post_id = p.ID AND m.meta_key = '_kapp_target' AND m.meta_value = %s ) ) ORDER BY p.ID DESC LIMIT 1 OFFSET %d", $wpdb->posts, self::CPT, $only, $wpdb->postmeta, $only, $keep - 1 ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see above.
 			if ( ! $floor ) {
 				continue;
 			}
-			$old = get_posts(
-				array_merge(
-					$base,
-					$extra,
-					array(
-						'posts_per_page' => 50,
-						'order'          => 'ASC',
-						'date_query'     => array(
-							array(
-								'column' => 'post_date_gmt',
-								'before' => $cutoff,
-							),
-						),
-					)
-				)
-			);
+			$old = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM %i p WHERE p.post_type = %s AND p.post_status = 'private' AND ( %s = '' OR EXISTS ( SELECT 1 FROM %i m WHERE m.post_id = p.ID AND m.meta_key = '_kapp_target' AND m.meta_value = %s ) ) AND p.ID < %d AND p.post_date_gmt < %s ORDER BY p.ID LIMIT 50", $wpdb->posts, self::CPT, $only, $wpdb->postmeta, $only, $floor, $cutoff ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see above.
 			foreach ( $old as $id ) {
-				if ( (int) $id < (int) $floor[0] ) {
-					wp_delete_post( (int) $id, true );
-				}
+				self::discard( (int) $id ); // Looks at the type once more.
 			}
 		}
 	}
@@ -729,6 +708,9 @@ class Kapp_MCP_Snapshots {
 				$post = Kapp_MCP_Policy::get_public_post( $d['post_id'], true );
 				if ( is_wp_error( $post ) ) {
 					return $post;
+				}
+				if ( 'trash' !== $post->post_status && ! self::has_trash() ) {
+					return self::no_trash();
 				}
 				$out['post_id']          = (int) $post->ID;
 				$out['type']             = $post->post_type;
@@ -1109,6 +1091,9 @@ class Kapp_MCP_Snapshots {
 				'noop'              => true,
 				'undo_this_restore' => null,
 			);
+		}
+		if ( ! self::has_trash() ) {
+			return self::no_trash();
 		}
 		$before = self::before(
 			$take,

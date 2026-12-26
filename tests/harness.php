@@ -235,6 +235,14 @@ function delete_post_meta( $id, $key ) { unset( $GLOBALS['meta'][ $id ][ $key ] 
 if ( ! function_exists( 'get_posts' ) ) { // tests/unit/kapp-v02-safety.php brings a query-aware one.
 	function get_posts() { return array(); }
 }
+if ( ! isset( $GLOBALS['wpdb'] ) ) { // Suites without a database of their own: every read finds nothing.
+	$GLOBALS['wpdb'] = new class() {
+		public $prefix = 'wp_', $posts = 'wp_posts', $postmeta = 'wp_postmeta', $options = 'wp_options', $last_error = '';
+		public function prepare( $q ) { return $q; }
+		public function get_var() { return null; }
+		public function get_col() { return array(); }
+	};
+}
 function clean_post_cache() {}
 function get_permalink( $p ) { return 'http://example.test/?p=' . ( is_object( $p ) ? $p->ID : $p ); }
 function get_preview_post_link( $id ) { return get_permalink( $id ) . '&preview=true'; }

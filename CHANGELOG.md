@@ -2,7 +2,16 @@
 
 All notable changes to wpMCP are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.2.0-beta.3] — candidate (2026-12-18)
+## [0.2.0-beta.4] — 2026-12-26
+
+Only the two fixes below. Both faults could delete posts permanently and are in 0.2.0-beta.3 and older.
+
+### Fixed
+
+- **The clean-up of old undo snapshots could delete other private posts for good.** After every write the plugin removes its own old snapshot records. It looked them up with a WordPress query that other plugins and themes can change. On a site where one of them adds post types to its queries, and with 2,000 or more matching private records, old private posts and pages could be in the answer and were deleted permanently. The plugin now asks the database directly, for its own record type only, and looks at the type once more before it deletes a record.
+- **Undoing a `create_post` deleted the post for good when the trash is disabled.** With `EMPTY_TRASH_DAYS` set to 0 WordPress deletes instead of trashing. `restore_snapshot` now refuses this undo (`forbidden`), also in a dry run, as `delete_post` already did. A `create_post` that fails after the post was saved leaves the post where it is and gives its number.
+
+## [0.2.0-beta.3] — 2026-12-19
 
 ### Changed
 

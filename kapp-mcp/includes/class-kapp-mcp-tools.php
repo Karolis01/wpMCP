@@ -924,6 +924,18 @@ class Kapp_MCP_Tools {
 	}
 
 	/**
+	 * End of the message about a failed create: where the new post is.
+	 *
+	 * @param int $id New post.
+	 * @return string
+	 */
+	private static function new_post_place( $id ) {
+		return Kapp_MCP_Snapshots::has_trash()
+			? ', so the new post was moved to the trash.'
+			: '. The trash is disabled on this site (EMPTY_TRASH_DAYS = 0), so the new post ' . (int) $id . ' was left where it is. Tell the user before you repeat the call.';
+	}
+
+	/**
 	 * Create a post (S3/S5/S11). Every input is checked before anything is
 	 * written; after the insert a "created" snapshot is stored (failure: the post
 	 * is moved to the trash, snapshot_failed). A meta failure or a read-back
@@ -1028,6 +1040,9 @@ class Kapp_MCP_Tools {
 		}
 		if ( ! Kapp_MCP_Snapshots::bind_created( $snapshot, $id ) ) {
 			Kapp_MCP_Snapshots::discard( $snapshot );
+			if ( ! Kapp_MCP_Snapshots::has_trash() ) {
+				return Kapp_MCP_Policy::error( 'snapshot_failed', 'Could not store the undo record' . self::new_post_place( $id ), array( 'id' => (int) $id ) );
+			}
 			wp_trash_post( $id );
 			return Kapp_MCP_Policy::error( 'snapshot_failed', 'Could not store the undo record, so the new post was moved to the trash.', array( 'trashed' => (int) $id ) );
 		}
@@ -1041,13 +1056,13 @@ class Kapp_MCP_Tools {
 				update_post_meta( $id, $k, wp_slash( $v ) );
 			}
 			if ( true !== $can || ! self::meta_matches( $id, $k, $v, false ) ) {
-				return self::rolled_back( 'write_failed', 'A meta value could not be written, so the new post was moved to the trash.', $snapshot, array( 'meta.' . Kapp_MCP_Schema::safe_field( $k ) ) );
+				return self::rolled_back( 'write_failed', 'A meta value could not be written' . self::new_post_place( $id ), $snapshot, array( 'meta.' . Kapp_MCP_Schema::safe_field( $k ) ) );
 			}
 		}
 		$post['ID'] = $id;
 		$bad        = self::post_mismatch( array_merge( array( 'post_excerpt' => '' ), $post ) );
 		if ( $bad ) {
-			return self::rolled_back( 'verification_failed', 'The saved post differs from the request (' . implode( ', ', $bad ) . '), so it was moved to the trash.', $snapshot, $bad );
+			return self::rolled_back( 'verification_failed', 'The saved post differs from the request (' . implode( ', ', $bad ) . ')' . self::new_post_place( $id ), $snapshot, $bad );
 		}
 		Kapp_MCP_Snapshots::seal( $snapshot );
 		// The returned token is exactly what the conflict check compares next time (RC F-2).

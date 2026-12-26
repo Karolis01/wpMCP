@@ -15,13 +15,13 @@ A practical guide for agencies and freelancers. wpMCP 0.2.0-beta.2 is a **beta f
 
 - Install on production with **every write category off** (the default).
 - Use it only to read: outlines, audits, product checks, finding Divi modules.
-- Confirm in *Settings → KAPP MCP* that no write category is ticked, and that your client shows only read tools.
+- Confirm in *Settings → Guarded MCP* that no write category is ticked, and that your client shows only read tools.
 - Stay read-only for as long as it serves you. Plan any write as a separate, deliberate step.
 
 ## 3. A dedicated user and Application Password
 
 - Create a user just for the agent. Role **Editor** for content, or **Shop Manager** for content and products. **Never an Administrator.**
-- Designate that user on *Settings → KAPP MCP*. Only that user can connect; administrators have no implicit access, and until a user is designated every MCP request is refused.
+- Designate that user on *Settings → Guarded MCP*. Only that user can connect; administrators have no implicit access, and until a user is designated every MCP request is refused.
 - That user's Application Passwords work **only** on the wpMCP endpoint. WordPress answers `401` on other REST routes and refuses the login on XML-RPC, so they cannot be used to go around the write policy.
 - Create one Application Password per client and per person, named so you can tell them apart (`agency-jo-laptop-2026-12`). WordPress shows it only once.
 - Store it in your OS keychain or a secret manager, and hand it to the client the way the [README](../README.md#connect-a-client) shows (Claude Code: a `headersHelper` script; Codex: a variable set for the Codex process only; both are configuration examples that are untested). Never put it in your shell profile or export it in a shell the agent can use, and never paste it into chat, a ticket, a command line or a repository.
@@ -63,7 +63,7 @@ Stay at the keyboard.
 
 ## 7. Check the audit log
 
-After every session, open *Settings → KAPP MCP* and review the audit log (the last 50 entries are shown).
+After every session, open *Settings → Guarded MCP* and review the audit log (the last 50 entries are shown).
 
 Look for:
 
@@ -79,7 +79,7 @@ The log keeps at most 5,000 entries, none older than 90 days, and it can't be ex
 Do this when a session ends, a person leaves, a laptop is lost, or anything looks wrong.
 
 1. **Revoke the Application Password:** *Users → (agent user) → Edit → Application Passwords → Revoke.* Access stops immediately.
-2. **Turn writes off:** untick all write categories on *Settings → KAPP MCP*.
+2. **Turn writes off:** untick all write categories on *Settings → Guarded MCP*.
 3. **Clear the agent user** on the same page, if you are done with the integration. MCP then refuses every request. The user's Application Passwords work on core REST again once it is no longer the agent user, so revoke them first (step 1).
 4. **Remove the credential from the client side:** delete it from your keychain or secret manager, delete any helper script, delete the `wpmcp` entry from `.mcp.json` or `config.toml`, and restart the client.
 5. **To stop everything:** deactivate the plugin. Settings, snapshots and the audit log stay.

@@ -2,7 +2,7 @@
 
 > Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi — read-only by default, scoped write permissions, preview/confirmation, snapshot before supported writes, rollback, conflict detection, audit log, no hosted relay.
 
-**Status: 0.2.0-beta.3 candidate — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
+**Status: 0.2.0-beta.4 — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
 
 ![Earlier wpMCP fixture demo: a read-only start, a previewed change, a snapshot and an undo](docs/media/demo.gif)
 
@@ -27,9 +27,9 @@ See the [tested matrix](#tested-matrix) for what has actually been exercised.
 
 Do this on **staging**.
 
-1. **When beta.3 is published**, download `guarded-mcp-0.2.0-beta.3.zip` and `guarded-mcp-0.2.0-beta.3.zip.sha256` from the [beta.3 release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
+1. Download `guarded-mcp-0.2.0-beta.4.zip` and `guarded-mcp-0.2.0-beta.4.zip.sha256` from the [beta.4 release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
    ```sh
-   shasum -a 256 -c guarded-mcp-0.2.0-beta.3.zip.sha256   # or: sha256sum -c guarded-mcp-0.2.0-beta.3.zip.sha256
+   shasum -a 256 -c guarded-mcp-0.2.0-beta.4.zip.sha256   # or: sha256sum -c guarded-mcp-0.2.0-beta.4.zip.sha256
    ```
 2. **Install:** *Plugins → Add New → Upload Plugin*, choose the ZIP, then **Activate**. The new-install plugin folder is `guarded-mcp/`. Existing `kapp-mcp/` installations must first use the legacy-folder update ZIP and follow the [migration steps](docs/GUARDED-MCP-MIGRATION.md); do not uninstall to update.
 3. **Create a dedicated agent user:** *Users → Add New*. Use role **Editor** (content) or **Shop Manager** (content + WooCommerce). Do not use an Administrator.
@@ -260,7 +260,7 @@ Please read these before connecting a real site.
 
 **Other**
 - Snapshots hold previous content and option values in your database, with no signature or tamper protection. Anyone with database access can read or alter them.
-- `delete_post` is refused if the site's trash is disabled (`EMPTY_TRASH_DAYS` is 0).
+- `delete_post`, and the undo of a `create_post`, are refused if the site's trash is disabled (`EMPTY_TRASH_DAYS` is 0), because WordPress would then delete permanently.
 - Rate limits are per user and use transients, so they are best-effort. Dry runs count towards them (but do not reset the failure count).
 - The audit log has no export. Dry runs are not logged. If the audit table is missing or cannot be written, the write still goes ahead unaudited; administrators see an error notice in wp-admin and on the settings page until the log records again, and the `kapp_mcp_tool_error` action is fired.
 - This beta targets current WordPress only. Earlier testing on an older WordPress release found that the MCP responses lack a `Cache-Control: no-store` header there.
@@ -269,7 +269,7 @@ Please read these before connecting a real site.
 
 **Deactivate** (*Plugins → Deactivate*): the MCP endpoint goes away. **Nothing is deleted:** settings, write policy, snapshots, audit log and tables all stay, and come back on reactivation.
 
-**Uninstall** (*Plugins → Delete*) removes shared data only when deleting the last beta.3 copy. Update older copies first as described in the [migration steps](docs/GUARDED-MCP-MIGRATION.md). Final uninstall removes the following data.
+**Uninstall** (*Plugins → Delete*) removes shared data only when deleting the last copy (beta.3 or newer). Update older copies first as described in the [migration steps](docs/GUARDED-MCP-MIGRATION.md). Final uninstall removes the following data.
 
 - all snapshots,
 - the audit log,
@@ -293,11 +293,11 @@ Take a backup first if you want to keep any snapshots or the audit log. Uninstal
 
 ## Internal names
 
-The display name is **Guarded MCP**. New installs use `guarded-mcp/guarded-mcp.php`; an additional `wpMCP-0.2.0-beta.3.zip` preserves `kapp-mcp/kapp-mcp.php` for safe in-place updates. Options, tables, classes, hooks, REST `/wp-json/kapp-mcp/v1/mcp`, the settings-page URL and public tool names retain their `kapp_mcp` identifiers. Follow the [mandatory migration steps](docs/GUARDED-MCP-MIGRATION.md), especially before deleting an older copy.
+The display name is **Guarded MCP**. New installs use `guarded-mcp/guarded-mcp.php`; an additional `wpMCP-0.2.0-beta.4.zip` preserves `kapp-mcp/kapp-mcp.php` for safe in-place updates. Options, tables, classes, hooks, REST `/wp-json/kapp-mcp/v1/mcp`, the settings-page URL and public tool names retain their `kapp_mcp` identifiers. Follow the [mandatory migration steps](docs/GUARDED-MCP-MIGRATION.md), especially before deleting an older copy.
 
 ## Documentation
 
-- [Release notes for 0.2.0-beta.3](docs/RELEASE-NOTES-v0.2.0-beta.3.md)
+- [Release notes for 0.2.0-beta.4](docs/RELEASE-NOTES-v0.2.0-beta.4.md) ([0.2.0-beta.3](docs/RELEASE-NOTES-v0.2.0-beta.3.md))
 - [Earlier release notes for 0.2.0-beta.2](docs/RELEASE-NOTES-v0.2.0-beta.2.md) ([earlier: 0.2.0-beta.1](docs/RELEASE-NOTES-v0.2.0-beta.1.md))
 - [Using wpMCP on a client store](docs/CLIENT-STORE-SAFETY.md)
 - [Security policy and how to report a vulnerability](SECURITY.md)

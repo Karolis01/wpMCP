@@ -130,6 +130,10 @@ class V02_Fake_DB {
 			rsort( $ids );
 			return $ids[ (int) $m[2] ] ?? null;
 		}
+		$ids = v02_retention( $sql );
+		if ( null !== $ids ) {
+			return $ids[0] ?? null;
+		}
 		throw new RuntimeException( 'unexpected SQL: ' . $sql );
 	}
 	public function get_col( $sql ) {
@@ -138,6 +142,10 @@ class V02_Fake_DB {
 			$rows = $this->tables[ $m[1] ] ?? array();
 			krsort( $rows );
 			return array_slice( array_column( $rows, 'entry' ), 0, (int) $m[2] );
+		}
+		$ids = v02_retention( $sql );
+		if ( null !== $ids ) {
+			return $ids;
 		}
 		if ( preg_match( "/^SELECT ID FROM wp_posts WHERE post_type = 'kapp_mcp_snapshot' LIMIT (\\d+)$/", $sql, $m ) ) {
 			$ids = array_keys( array_filter( $GLOBALS['posts'], function ( $p ) { return 'kapp_mcp_snapshot' === $p->post_type; } ) );
@@ -160,23 +168,27 @@ class WP_Query {
 		$this->found_posts = count( $this->posts );
 	}
 }
-/** Query-aware get_posts for exactly the snapshot retention queries (harness keeps a no-op otherwise). */
+/** What is deleted for good is never looked up with get_posts(): others can add to its answer. */
 function get_posts( $q ) {
+	if ( 'kapp_mcp_snapshot' === ( $q['post_type'] ?? '' ) && 'ids' === ( $q['fields'] ?? '' ) ) {
+		throw new RuntimeException( 'retention asked get_posts()' );
+	}
+	return array();
+}
+/** The two retention statements of Kapp_MCP_Snapshots::prune(); null for any other. */
+function v02_retention( $sql ) {
+	if ( ! preg_match( "/^SELECT p\.ID FROM wp_posts p WHERE p\.post_type = 'kapp_mcp_snapshot' AND p\.post_status = 'private' AND \( '(.*?)' = '' OR EXISTS \( SELECT 1 FROM wp_postmeta m WHERE m\.post_id = p\.ID AND m\.meta_key = '_kapp_target' AND m\.meta_value = '(.*?)' \) \) (?:ORDER BY p\.ID DESC LIMIT 1 OFFSET (\d+)|AND p\.ID < (\d+) AND p\.post_date_gmt < '([^']+)' ORDER BY p\.ID LIMIT 50)$/D", $sql, $m, PREG_UNMATCHED_AS_NULL ) ) {
+		return null;
+	}
 	$out = array();
 	foreach ( $GLOBALS['posts'] as $p ) {
-		if ( 'kapp_mcp_snapshot' !== ( $q['post_type'] ?? '' ) || $p->post_type !== $q['post_type'] || $p->post_status !== ( $q['post_status'] ?? '' ) ) {
-			continue;
+		// '' = inserted during this run, i.e. young.
+		if ( 'kapp_mcp_snapshot' === $p->post_type && 'private' === $p->post_status && ( '' === $m[1] || stripslashes( $m[2] ) === (string) get_post_meta( $p->ID, '_kapp_target', true ) ) && ( null === $m[4] || ( $p->ID < (int) $m[4] && '' !== $p->post_date_gmt && $p->post_date_gmt < $m[5] ) ) ) {
+			$out[] = (string) $p->ID;
 		}
-		if ( isset( $q['meta_key'] ) && (string) get_post_meta( $p->ID, $q['meta_key'], true ) !== $q['meta_value'] ) {
-			continue;
-		}
-		if ( isset( $q['date_query'] ) && ( '' === $p->post_date_gmt || $p->post_date_gmt >= $q['date_query'][0]['before'] ) ) {
-			continue; // '' = inserted during this run, i.e. young.
-		}
-		$out[] = $p->ID;
 	}
-	'ASC' === ( $q['order'] ?? 'DESC' ) ? sort( $out ) : rsort( $out );
-	return array_slice( $out, (int) ( $q['offset'] ?? 0 ), (int) ( $q['posts_per_page'] ?? 5 ) );
+	null === $m[4] ? rsort( $out, SORT_NUMERIC ) : sort( $out, SORT_NUMERIC );
+	return null === $m[4] ? array_slice( $out, (int) $m[3], 1 ) : array_merge( $GLOBALS['retention_adds'] ?? array(), array_slice( $out, 0, 50 ) );
 }
 require __DIR__ . '/fake-wc.php';
 require dirname( __DIR__ ) . '/harness.php';
@@ -184,6 +196,9 @@ a1_simulate_application();
 
 $fails = 0;
 $count = 0;
+if ( 'no-trash' === ( $argv[1] ?? '' ) ) {
+	define( 'EMPTY_TRASH_DAYS', 0 );
+}
 function check( $name, $ok, $info = '' ) {
 	global $fails, $count;
 	++$count;
@@ -269,6 +284,29 @@ function audit_rows() { return Kapp_MCP_Audit::latest( 50 ); }
 function state_of( $id ) { return serialize( array( get_post( $id ), $GLOBALS['meta'][ $id ] ?? array() ) ); }
 
 $GLOBALS['options'] = array( 'blogname' => 'V02 Site', 'blogdescription' => 'Tagline', 'et_divi' => array( 'accent_color' => '#111111' ), 'kapp_mcp_agent_user' => 1 );
+/* ======================== 0.2.0-beta.4: a site without a trash (run by the last check) ======================== */
+if ( 'no-trash' === ( $argv[1] ?? '' ) ) {
+	policy( 'content', 'destructive' );
+	$n = count( $GLOBALS['posts'] );
+	$w = call( 'create_post', array( 'title' => 'N1', 'confirm' => true ) );
+	foreach ( array( 'dry_run', 'confirm' ) as $how ) {
+		$u = call( 'restore_snapshot', array( 'snapshot_id' => $w['data']['snapshot_id'], $how => true ) );
+		check( "no trash, $how: the undo of a create is refused, the post stays", ! $w['error'] && 'forbidden' === $u['code'] && false !== strpos( $u['text'], 'EMPTY_TRASH_DAYS' ) && 'draft' === get_post( $w['data']['id'] )->post_status, $u['text'] );
+	}
+	$u = Kapp_MCP_Snapshots::restore( $w['data']['snapshot_id'] );
+	check( 'no trash: the restore itself refuses too', is_wp_error( $u ) && 'forbidden' === $u->get_error_code() && 'draft' === get_post( $w['data']['id'] )->post_status );
+	get_post( $w['data']['id'] )->post_status = 'trash';
+	$u = call( 'restore_snapshot', array( 'snapshot_id' => $w['data']['snapshot_id'], 'expected_modified' => mod( $w['data']['id'] ), 'confirm' => true ) );
+	check( 'no trash: a post that is in the trash already is still a no-op', ! $u['error'] && true === ( $u['data']['noop'] ?? null ), $u['text'] );
+	foreach ( array( '_kapp_target' => 'snapshot_failed', '_et_pb_page_layout' => 'write_failed' ) as $key => $code ) {
+		$GLOBALS['fail_update_meta'] = $key;
+		$r   = call( 'create_post', array( 'title' => $key, 'meta' => array( '_et_pb_page_layout' => 'et_full_width_page' ), 'confirm' => true ) );
+		$GLOBALS['fail_update_meta'] = null;
+		$new = array_values( array_filter( $GLOBALS['posts'], function ( $p ) use ( $key ) { return $key === $p->post_title; } ) );
+		check( "no trash: a failed create ($code) leaves the post where it is and says so", $code === $r['code'] && 1 === count( $new ) && 'draft' === $new[0]->post_status && false !== strpos( $r['text'], 'the new post ' . $new[0]->ID . ' was left where it is' ) && false === strpos( $r['text'], 'was moved' ), $r['text'] );
+	}
+	exit( $fails ? 1 : 0 );
+}
 $READ = array( 'site_info', 'list_posts', 'get_post', 'search_options', 'get_option', 'get_custom_css', 'list_media', 'list_snapshots', 'divi_outline', 'divi_get_block', 'divi_find_blocks', 'divi_validate', 'divi_theme_builder', 'wc_list_products', 'wc_get_product' );
 
 /* ======================== S1 / H-1: read-only by default ======================== */
@@ -576,6 +614,24 @@ call( 'update_post', array( 'id' => $rp, 'title' => 'R-last', 'expected_modified
 $for_rp = count( array_filter( $GLOBALS['posts'], function ( $p ) use ( $rp ) { return 'kapp_mcp_snapshot' === $p->post_type && (string) $rp === get_post_meta( $p->ID, '_kapp_target', true ); } ) );
 check( 'S5 retention: once older than 7 days, a target keeps at most 20', $for_rp <= 20, (string) $for_rp );
 unset( $GLOBALS['test_filters']['kapp_mcp_write_limits'] );
+// 0.2.0-beta.4: retention deletes records of this plugin and nothing else.
+$snap_ids = function () { return array_keys( array_filter( $GLOBALS['posts'], function ( $p ) { return 'kapp_mcp_snapshot' === $p->post_type; } ) ); };
+$theirs   = mk( 'Old private page', '<p>theirs</p>', 'page', 'private' );
+get_post( $theirs )->post_date_gmt = '2020-01-01 00:00:00';
+$fill = function ( $n ) use ( $snap_ids ) {
+	for ( $i = count( $snap_ids() ); $i < $n; $i++ ) {
+		$id = wp_insert_post( array( 'post_type' => 'kapp_mcp_snapshot', 'post_status' => 'private', 'post_title' => 'filler', 'meta_input' => array( '_kapp_target' => 'filler' . $i ) ) );
+		get_post( $id )->post_date_gmt = '2020-01-02 00:00:00';
+	}
+};
+$fill( 2001 );
+$before = $snap_ids();
+$GLOBALS['retention_adds'] = array( (string) $theirs ); // Another plugin that changes every statement.
+$r = call( 'update_option', array( 'name' => 'blogdescription', 'value' => 'retention', 'confirm' => true ) );
+unset( $GLOBALS['retention_adds'] );
+check( 'beta.4 retention over 2000 records: the oldest records go, 2000 stay', ! $r['error'] && 2000 === count( $snap_ids() ) && min( $before ) < min( $snap_ids() ), $r['text'] . ' ' . count( $snap_ids() ) );
+check( 'beta.4 retention never deletes anything but its own records', isset( $GLOBALS['posts'][ $theirs ] ) );
+foreach ( $before as $id ) { if ( 'filler' === ( $GLOBALS['posts'][ $id ]->post_title ?? '' ) ) { unset( $GLOBALS['posts'][ $id ], $GLOBALS['meta'][ $id ] ); } }
 $src = (string) file_get_contents( dirname( __DIR__, 2 ) . '/kapp-mcp/includes/class-kapp-mcp-snapshots.php' );
 check( 'S5 snapshot records are not exportable (can_export false)', 1 === preg_match( "/'can_export'\s*=>\s*false/", $src ) );
 
@@ -1750,6 +1806,9 @@ $tools = Kapp_MCP_Tools::all();
 check( 'R-1 the tool descriptions of get_post and wc_get_product mention write_readiness', false !== strpos( $tools['get_post']['desc'], 'write_readiness' ) && false !== strpos( $tools['wc_get_product']['desc'], 'write_readiness' ) );
 
 $GLOBALS['test_filters'] = $dg_saved;
+
+exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' no-trash 2>&1', $no_trash, $rc );
+check( 'beta.4 a site without a trash: nothing is deleted for good (6 checks in a process of their own)', 0 === $rc && 6 === count( preg_grep( '/^PASS /', $no_trash ) ), implode( "\n     ", $no_trash ) );
 
 echo "\n$count checks, " . ( $fails ? "$fails FAILED" : 'all passed' ) . "\n";
 exit( $fails ? 1 : 0 );
