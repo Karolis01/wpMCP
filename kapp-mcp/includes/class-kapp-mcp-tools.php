@@ -478,7 +478,7 @@ class Kapp_MCP_Tools {
 			),
 
 			'update_post'       => self::tool(
-				'Update fields of a post/page/layout. Only fields you pass change. Needs expected_modified. Status changes need confirm=true (publish/private also the publish category; taking a post out of the trash needs the destructive category). Snapshot taken first (write refused if it fails), result verified and rolled back on mismatch; invalid block markup and content kses would change are refused.',
+				'Update fields of a post/page/layout. Only fields you pass change. Needs expected_modified. Status changes need confirm=true (publish/private also the publish category). Refused: private for content with a password, and any new status for something in the trash. Snapshot taken first (write refused if it fails), result verified and rolled back on mismatch; invalid block markup and content kses would change are refused.',
 				array_merge(
 					array(
 						'id'       => self::id(),
@@ -525,7 +525,7 @@ class Kapp_MCP_Tools {
 			),
 
 			'delete_post'       => self::tool(
-				'Move a post to the trash (restorable with restore_snapshot or from the WordPress trash). Permanent deletion is not available. Needs the destructive category, expected_modified and confirm=true.',
+				'Move a post to the trash (restorable with restore_snapshot or from the WordPress trash). Permanent deletion is not available. Refused for the front page and the posts page of the site. Needs the destructive category, expected_modified and confirm=true.',
 				array_merge(
 					array(
 						'id'        => self::id(),
@@ -728,7 +728,7 @@ class Kapp_MCP_Tools {
 			),
 
 			'restore_snapshot'  => self::tool(
-				'Undo: put back the state saved in a snapshot (post fields, one meta key, one option, the Additional CSS, a product\'s allowed fields; a created post is moved to the trash). Needs the category of the snapshot (content, woo or settings), plus destructive when the restore moves the object into or out of the trash (this includes undoing a create), and confirm=true. Refused with stale_revision if the object changed since the write; pass expected_modified = the returned current_modified to restore anyway. The current state is snapshotted first, so this is reversible too.',
+				'Undo: put back the state saved in a snapshot (post fields, one meta key, one option, the Additional CSS, a product\'s allowed fields; a created post is moved to the trash). Needs the category of the snapshot (content, woo or settings), plus destructive when the restore moves the object into or out of the trash (this includes undoing a create), and confirm=true. Refused with stale_revision if the object changed since the write; pass expected_modified = the returned current_modified to restore anyway. Refused with forbidden if something would be lost for good: content that would come back without its password, the front page or posts page that would go to the trash, a product that would move into or out of the trash without its reviews (a person does that in WordPress first). The current state is snapshotted first, so this is reversible too.',
 				array_merge(
 					array( 'snapshot_id' => self::id( 'Snapshot ID from list_snapshots or from a write result.' ) ),
 					$ctl
@@ -1130,15 +1130,17 @@ class Kapp_MCP_Tools {
 				return $gate;
 			}
 		}
-		// v0.2.0-beta.2 N-3: taking a post out of the trash needs the destructive category, as restore_snapshot does.
+		// Only restore_snapshot takes a post out of the trash, with its comments. Who may not do that (N-3) learns this first.
 		if ( $status_change && 'trash' === $p->post_status ) {
 			if ( ! Kapp_MCP_Guard::allows( 'destructive' ) ) {
 				return Kapp_MCP_Guard::category_refusal( 'destructive' );
 			}
 			$can = Kapp_MCP_Guard::need( 'delete_post', $id );
-			if ( is_wp_error( $can ) ) {
-				return $can;
-			}
+			return is_wp_error( $can ) ? $can : Kapp_MCP_Snapshots::trash_refusal();
+		}
+		$ok = Kapp_MCP_Snapshots::status_check( $p, $post['post_status'] ?? $p->post_status );
+		if ( is_wp_error( $ok ) ) {
+			return $ok;
 		}
 		if ( isset( $a['template'] ) ) {
 			$can = Kapp_MCP_Policy::meta_write_check( $id, '_wp_page_template' );
@@ -1482,6 +1484,10 @@ class Kapp_MCP_Tools {
 				'noop'        => true,
 				'snapshot_id' => null,
 			);
+		}
+		$ok = Kapp_MCP_Snapshots::status_check( $p, 'trash' );
+		if ( is_wp_error( $ok ) ) {
+			return $ok;
 		}
 		$stale = Kapp_MCP_Guard::check_modified( $a, $p->post_modified_gmt );
 		if ( is_wp_error( $stale ) ) {
@@ -2247,7 +2253,7 @@ class Kapp_MCP_Tools {
 		if ( ! $fresh && ( $a['expected_modified'] ?? null ) !== $current ) {
 			return Kapp_MCP_Policy::error(
 				'stale_revision',
-				'The object changed after this snapshot\'s write (or the snapshot predates v0.2), so restoring could overwrite later edits. Nothing was changed. To restore anyway, pass expected_modified with the current_modified value.',
+				'The object changed after this snapshot\'s write (or the snapshot predates v0.2), so restoring could overwrite later edits. Nothing was changed. To restore anyway, pass expected_modified with the current_modified value.' . self::protected_text( $snap ),
 				array( 'current_modified' => $current )
 			);
 		}
@@ -2256,6 +2262,18 @@ class Kapp_MCP_Tools {
 			return $gated;
 		}
 		return Kapp_MCP_Snapshots::restore( $a['snapshot_id'] );
+	}
+
+	/**
+	 * What else the user must know before an undo, when the snapshot is of content that had, or
+	 * may have had, a password.
+	 *
+	 * @param array $snap Snapshot.
+	 * @return string
+	 */
+	private static function protected_text( array $snap ) {
+		$note = Kapp_MCP_Snapshots::password_note( $snap );
+		return $note ? ' ' . $note . ' If it needs one, the user must set it in WordPress first.' : '';
 	}
 
 	/**

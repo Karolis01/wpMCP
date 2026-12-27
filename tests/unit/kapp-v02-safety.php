@@ -1482,7 +1482,7 @@ $r = call( 'update_post', array( 'id' => $dp3, 'status' => 'pending', 'expected_
 check( 'N-3 a status change on a non-trashed page still works with destructive off', ! $r['error'] && 'pending' === get_post( $dp3 )->post_status, $r['text'] );
 policy( 'content', 'publish', 'woo', 'settings', 'destructive' );
 $r = call( 'update_post', array( 'id' => $n3, 'status' => 'draft', 'expected_modified' => mod( $n3 ), 'confirm' => true ) );
-check( 'N-3 with destructive on, the untrash works (snapshot-backed)', ! $r['error'] && 'draft' === get_post( $n3 )->post_status && isset( $r['data']['snapshot_id'] ), $r['text'] );
+check( 'N-3 with destructive on, only restore_snapshot takes it out of the trash (beta.5)', 'forbidden' === $r['code'] && 'in_trash' === $r['reason'] && 'trash' === get_post( $n3 )->post_status, $r['text'] );
 $GLOBALS['test_cap_fn'] = function ( $cap ) { return 'delete_post' === $cap ? false : true; };
 $n3b = mk( 'N3 trashed no cap', '<p>n3</p>', 'page', 'trash' );
 $r = call( 'update_post', array( 'id' => $n3b, 'status' => 'draft', 'expected_modified' => mod( $n3b ), 'confirm' => true ) );
@@ -1574,7 +1574,7 @@ $r = call( 'wc_save_product', array( 'id' => $n3w, 'status' => 'draft', 'expecte
 check( 'N-3 wc_save_product status draft on a trashed product with destructive off → forbidden write_disabled (destructive), still trashed, no snapshot', 'forbidden' === $r['code'] && 'write_disabled' === $r['reason'] && 'destructive' === ( $r['data']['error']['category'] ?? '' ) && 'trash' === get_post( $n3w )->post_status && snaps() === $n, $r['text'] );
 policy( 'woo', 'publish', 'destructive' );
 $r = call( 'wc_save_product', array( 'id' => $n3w, 'status' => 'draft', 'expected_modified' => mod( $n3w ), 'confirm' => true ) );
-check( 'N-3 wc_save_product with destructive on, the untrash works', ! $r['error'] && 'draft' === get_post( $n3w )->post_status, $r['text'] );
+check( 'N-3 wc_save_product with destructive on: refused because of the reviews (beta.5)', 'forbidden' === $r['code'] && 'in_trash' === $r['reason'] && 'trash' === get_post( $n3w )->post_status, $r['text'] );
 
 /* ======================== R-1 step 1: write_readiness diagnostic (get_post / wc_get_product) ======================== */
 $dg_saved = $GLOBALS['test_filters'] ?? array();
@@ -1806,6 +1806,265 @@ $tools = Kapp_MCP_Tools::all();
 check( 'R-1 the tool descriptions of get_post and wc_get_product mention write_readiness', false !== strpos( $tools['get_post']['desc'], 'write_readiness' ) && false !== strpos( $tools['wc_get_product']['desc'], 'write_readiness' ) );
 
 $GLOBALS['test_filters'] = $dg_saved;
+
+/* ======================== 0.2.0-beta.5: refuse rather than lose ======================== */
+policy( 'content', 'publish', 'woo', 'settings', 'destructive' );
+$b5_write = function ( $tool, $id, $args ) { return call( $tool, $args + array( 'id' => $id, 'expected_modified' => mod( $id ), 'confirm' => true ) ); };
+/** An undo that a person has confirmed, whatever happened meanwhile. */
+$b5_undo = function ( $r ) { $s = $r['data']['snapshot_id']; $snap = Kapp_MCP_Snapshots::load( $s ); return call( 'restore_snapshot', array( 'snapshot_id' => $s, 'expected_modified' => Kapp_MCP_Snapshots::token( $snap['kind'], (string) $snap['target'] ), 'confirm' => true ) ); };
+$b5_old = function ( $r ) { unset( $GLOBALS['meta'][ $r['data']['snapshot_id'] ][ Kapp_MCP_Snapshots::HAD ] ); return $r; }; // As beta.4 left it.
+$b5_is  = function ( $id ) { return get_post( $id )->post_status . '/' . get_post( $id )->post_password; };
+$b5_set = function ( $id, $status, $password ) { get_post( $id )->post_status = $status; get_post( $id )->post_password = $password; };
+foreach ( array( 'post' => array( 'update_post', 'title' ), 'product' => array( 'wc_save_product', 'name' ) ) as $kind => list( $tool, $text ) ) {
+	$make = function ( $password = '', $status = 'publish' ) use ( $kind, $b5_set ) { $id = 'post' === $kind ? mk( 'B5' ) : mkproduct(); $b5_set( $id, $status, $password ); return $id; };
+	$id = $make( 'pw' );
+	$n  = snaps();
+	$r  = $b5_write( $tool, $id, array( 'status' => 'private' ) );
+	$d  = call( $tool, array( 'id' => $id, 'status' => 'private', 'expected_modified' => mod( $id ), 'dry_run' => true ) );
+	check( "beta.5 a $kind with a password does not become private", 'forbidden' === $r['code'] && 'password_protected' === $r['reason'] && 'password_protected' === $d['reason'] && 'publish/pw' === $b5_is( $id ) && snaps() === $n, $r['text'] );
+	$r = $b5_write( $tool, $id, array( 'status' => 'draft' ) );
+	$u = $b5_undo( $r );
+	check( "beta.5 a $kind with a password becomes a draft and comes back with it", ! $r['error'] && ! $u['error'] && 'publish/pw' === $b5_is( $id ), $u['text'] );
+	$id = $make();
+	$r  = $b5_write( $tool, $id, array( 'status' => 'private' ) );
+	$u  = call( 'restore_snapshot', array( 'snapshot_id' => $r['data']['snapshot_id'], 'confirm' => true ) );
+	check( "beta.5 a $kind without one becomes private and comes back, no question", ! $r['error'] && ! $u['error'] && 'publish/' === $b5_is( $id ), $u['text'] );
+	foreach ( array( 'private', 'draft' ) as $now ) {
+		$id = $make( 'pw' );
+		$r  = $b5_write( $tool, $id, array( $text => 'mine' ) );
+		$b5_set( $id, $now, '' ); // Somebody else made it private; WordPress dropped the password.
+		$u = $b5_undo( $r );
+		check( "beta.5 the undo of a $text does not publish a $kind ($now now) that lost its password", 'password_gone' === $u['reason'] && "$now/" === $b5_is( $id ) && false !== strpos( $u['text'], 'had a password when' ), $u['text'] );
+		$b5_set( $id, $now, 'new' );
+		$u = $b5_undo( $r );
+		check( "beta.5 with a new password it does ($kind, $now now)", ! $u['error'] && 'publish/new' === $b5_is( $id ), $u['text'] );
+	}
+	$id = $make( '', 'private' );
+	$r  = $b5_write( $tool, $id, array( 'status' => 'publish' ) );
+	$b5_set( $id, 'publish', 'theirs' );
+	$u = $b5_undo( $r );
+	check( "beta.5 an undo to private does not drop a new password of a $kind", 'password_protected' === $u['reason'] && 'publish/theirs' === $b5_is( $id ), $u['text'] );
+	$id = $make();
+	$r  = $b5_old( $b5_write( $tool, $id, array( 'status' => 'private' ) ) );
+	$u  = $b5_undo( $r );
+	check( "beta.5 a snapshot of an older version of a $kind that is private now: refused, said why", 'password_gone' === $u['reason'] && 'private/' === $b5_is( $id ) && false !== strpos( $u['text'], 'older version' ), $u['text'] );
+	$b5_set( $id, 'draft', '' );
+	check( "beta.5 nor is it published from a draft ($kind)", 'password_gone' === $b5_undo( $r )['reason'] && 'draft/' === $b5_is( $id ) );
+	$id = $make( '', 'draft' );
+	$u  = $b5_undo( $b5_old( $b5_write( $tool, $id, array( 'status' => 'publish' ) ) ) );
+	check( "beta.5 an older snapshot can still hide what is public now ($kind)", ! $u['error'] && 'draft/' === $b5_is( $id ), $u['text'] );
+	check( "beta.5 and put back a $text", ! $b5_undo( $b5_old( $b5_write( $tool, $id, array( $text => 'mine' ) ) ) )['error'] );
+}
+$id = mk( 'B5' );
+$b5_set( $id, 'publish', 'b5-made-up' );
+$r = $b5_write( 'update_post', $id, array( 'title' => 'x' ) );
+check( 'beta.5 the snapshot holds that there was a password, never which', array( 'password' ) === $GLOBALS['meta'][ $r['data']['snapshot_id'] ][ Kapp_MCP_Snapshots::HAD ] && false === strpos( print_r( array( base64_decode( get_post( $r['data']['snapshot_id'] )->post_content ), get_post( $r['data']['snapshot_id'] ), $GLOBALS['meta'][ $r['data']['snapshot_id'] ] ), true ), 'b5-made-up' ) );
+$u = $b5_undo( $b5_old( $b5_write( 'delete_post', $id, array() ) ) );
+check( 'beta.5 the undo of an older deletion brings the password back', ! $u['error'] && 'publish/b5-made-up' === $b5_is( $id ), $u['text'] );
+$b5_set( $id, 'publish', '' );
+$u = $b5_undo( $b5_old( $b5_write( 'delete_post', $id, array() ) ) );
+check( 'beta.5 also without one', ! $u['error'] && 'publish/' === $b5_is( $id ), $u['text'] );
+$r = $b5_old( $b5_write( 'update_post', $id, array( 'status' => 'private' ) ) );
+wp_trash_post( $id );
+check( 'beta.5 private and then in the trash is private', 'password_gone' === $b5_undo( $r )['reason'] && 'trash/' === $b5_is( $id ) );
+$b5_set( $id, 'private', '' );
+$s = Kapp_MCP_Snapshots::post( $id, 'b5' );
+$b5_set( $id, 'publish', 'theirs' );
+$r = Kapp_MCP_Snapshots::restore( $s, false );
+check( 'beta.5 a rollback does not drop a password either', is_wp_error( $r ) && 'publish/theirs' === $b5_is( $id ) );
+$b5_front = function ( $front, $posts ) { $GLOBALS['options'] = array( 'show_on_front' => $front || $posts ? 'page' : 'posts', 'page_on_front' => $front, 'page_for_posts' => $posts ) + $GLOBALS['options']; };
+foreach ( array( 'front page' => 0, 'posts page' => 1, 'front page and the posts page' => 2 ) as $name => $i ) {
+	$id = mk( 'B5', '<p>x</p>', 'page', 'publish' );
+	$b5_front( 1 === $i ? 0 : $id, 0 === $i ? 0 : $id );
+	$set = array_intersect_key( $GLOBALS['options'], Kapp_MCP_Snapshots::READING );
+	$r   = $b5_write( 'delete_post', $id, array() );
+	check( "beta.5 the $name is not deleted", 'forbidden' === $r['code'] && 'reading_setting' === $r['reason'] && false !== strpos( $r['text'], "This is the $name of the site" ) && 'publish' === get_post( $id )->post_status && array_intersect_key( $GLOBALS['options'], $set ) === $set, $r['text'] );
+}
+$b5_front( 0, 0 );
+$r = call( 'create_post', array( 'title' => 'B5 home' ) );
+$b5_front( 0, $r['data']['id'] );
+$u = $b5_undo( $r );
+check( 'beta.5 nor by the undo of its creation', 'reading_setting' === $u['reason'] && 'draft' === get_post( $r['data']['id'] )->post_status, $u['text'] );
+$b5_front( 0, 0 );
+$id = mk( 'B5', '<p>x</p>', 'page', 'publish' );
+$u  = $b5_undo( $b5_write( 'delete_post', $id, array() ) );
+check( 'beta.5 any other page: deleted and back, nothing to tell', ! $u['error'] && 'publish' === get_post( $id )->post_status && ! isset( $u['data']['warnings'] ), $u['text'] );
+$b5_front( $id, 0 );
+$u = $b5_undo( array( 'data' => array( 'snapshot_id' => $u['data']['undo_this_restore'] ) ) );
+check( 'beta.5 nor by a redo of its deletion', 'reading_setting' === $u['reason'] && 'publish' === get_post( $id )->post_status, $u['text'] );
+foreach ( array( false, true ) as $was_old ) {
+	$b5_front( $id, 1 );
+	$r = $b5_write( 'update_post', $id, array( 'title' => 'mine' ) );
+	if ( $was_old ) { $b5_old( $r ); }
+	wp_trash_post( $id );
+	$u = $b5_undo( $r );
+	check( 'beta.5 an undo that brings the front page back tells what is still missing' . ( $was_old ? ' (older snapshot)' : '' ), ! $u['error'] && 'publish' === get_post( $id )->post_status && 1 === preg_match( $was_old ? '/If the page was the front page of the site/' : '/The page was the front page of the site and is not any more/', $u['data']['warnings'][0] ?? '' ), $u['text'] );
+}
+$b5_front( $id, 1 );
+$r = $b5_write( 'update_post', $id, array( 'title' => 'mine' ) );
+wp_trash_post( $id );
+$GLOBALS['update_tamper'] = function ( $p ) { $p->post_excerpt = 'other'; };
+$u = $b5_undo( $r );
+unset( $GLOBALS['update_tamper'] );
+check( 'beta.5 told also when the undo is not complete', 'partial_failure' === $u['code'] && false !== strpos( json_decode( $u['text'], true )['error']['message'] ?? $u['text'], 'Settings → Reading' ), $u['text'] );
+$b5_front( 0, 0 );
+$id = mk( 'B5', '<p>x</p>', 'post', 'publish' );
+$u  = $b5_undo( $b5_old( $b5_write( 'delete_post', $id, array() ) ) );
+check( 'beta.5 a post cannot have been the front page', ! $u['error'] && ! isset( $u['data']['warnings'] ), $u['text'] );
+$id = mkproduct();
+$r  = $b5_write( 'wc_save_product', $id, array( 'regular_price' => '12.00' ) );
+wp_trash_post( $id );
+$u = $b5_undo( $r );
+check( 'beta.5 an undo does not take a product out of the trash without its reviews', 'in_trash' === $u['reason'] && 'trash' === get_post( $id )->post_status && '12.00' === get_post_meta( $id, '_regular_price', true ), $u['text'] );
+wp_untrash_post( $id );
+$u = $b5_undo( $r );
+check( 'beta.5 once a person has restored it, the undo works', ! $u['error'] && 'publish' === get_post( $id )->post_status && empty( $GLOBALS['comments_in_trash'][ $id ] ), $u['text'] );
+wp_trash_post( $id );
+$r = $b5_write( 'wc_save_product', $id, array( 'regular_price' => '13.00' ) );
+$u = $b5_undo( $r );
+check( 'beta.5 a price in the trash can change and come back', ! $r['error'] && ! $u['error'] && 'trash' === get_post( $id )->post_status, $u['text'] );
+wp_untrash_post( $id );
+$u = $b5_undo( $r );
+check( 'beta.5 nor does an undo put a product into the trash', 'in_trash' === $u['reason'] && 'draft' === get_post( $id )->post_status, $u['text'] );
+
+// What the snapshot holds was protected, whatever became of the password and the status since (B1-M1).
+$b5_warned = function ( $u ) { return implode( ' ', $u['data']['warnings'] ?? array() ); };
+$b5_body   = function ( $id ) { return get_post( $id )->post_content; };
+$b5_quick  = function ( $r, $more = array() ) { return call( 'restore_snapshot', array( 'snapshot_id' => $r['data']['snapshot_id'], 'confirm' => true ) + $more ); };
+foreach ( array( 'post' => array( 'update_post', 'content' ), 'product' => array( 'wc_save_product', 'description' ) ) as $kind => list( $tool, $text ) ) {
+	$make = function ( $password = '', $status = 'publish' ) use ( $kind, $b5_set ) { $id = 'post' === $kind ? mk( 'B5', '<p>old</p>' ) : mkproduct(); get_post( $id )->post_content = '<p>old</p>'; $b5_set( $id, $status, $password ); return $id; };
+	foreach ( array( 'publish', 'future', 'pending', 'auto-draft', 'draft', 'private' ) as $now ) {
+		$id = $make( 'pw' );
+		$r  = $b5_write( $tool, $id, array( $text => '<p>for everyone</p>' ) );
+		$b5_set( $id, $now, '' );
+		$q = $b5_quick( $r );
+		$d = $b5_quick( $r, array( 'dry_run' => true ) );
+		$u = $b5_undo( $r );
+		check( "beta.5 a protected text does not come back to a $kind ($now now) without its password", array( 'password_gone', 'password_gone', 'password_gone' ) === array( $q['reason'], $d['reason'], $u['reason'] ) && "$now/" === $b5_is( $id ) && '<p>for everyone</p>' === $b5_body( $id ) && false !== strpos( $u['text'], 'Set a password in WordPress and repeat the undo' ), $u['text'] );
+		$b5_set( $id, $now, 'new' );
+		$u = $b5_undo( $r );
+		check( "beta.5 with a password the text does ($kind, $now now)", ! $u['error'] && '' === $b5_warned( $u ) && 'publish/new' === $b5_is( $id ) && '<p>old</p>' === $b5_body( $id ), $u['text'] );
+	}
+	foreach ( array( 'draft', 'pending' ) as $was ) {
+		$id = $make( 'pw', $was );
+		$r  = $b5_write( $tool, $id, array( $text => '<p>mine</p>' ) );
+		$b5_set( $id, $was, '' );
+		$u = $b5_undo( $r );
+		check( "beta.5 a $was of a $kind gets its text back, and the user learns that the password is gone", ! $u['error'] && '<p>old</p>' === $b5_body( $id ) && 1 === substr_count( $b5_warned( $u ), 'had a password when' ) && false !== strpos( $b5_warned( $u ), 'before the content is published' ), $u['text'] );
+		$b5_set( $id, 'private', '' );
+		check( "beta.5 from private it does not become a $was without the password ($kind)", 'password_gone' === $b5_undo( $r )['reason'] && 'private/' === $b5_is( $id ) );
+	}
+	$u = $b5_undo( $b5_write( $tool, $make(), array( $text => '<p>mine</p>' ) ) );
+	check( "beta.5 nothing to say about a $kind that had no password", ! $u['error'] && '' === $b5_warned( $u ), $u['text'] );
+	// Snapshots that do not say whether there was one.
+	foreach ( array( 'publish' => '', 'future' => '', 'pending' => 'password_gone', 'auto-draft' => 'password_gone', 'draft' => 'password_gone' ) as $now => $want ) {
+		$id = $make();
+		$r  = $b5_old( $b5_write( $tool, $id, array( $text => '<p>mine</p>' ) ) );
+		$b5_set( $id, $now, '' );
+		get_post( $id )->post_modified_gmt = '2031-01-01 00:00:00'; // Somebody has saved it.
+		$q = $b5_quick( $r );
+		$u = $b5_undo( $r );
+		check( "beta.5 an older snapshot of a published $kind that is $now now: " . ( $want ? $want : 'restored' ), $want === (string) $u['reason'] && (bool) $want === $u['error'] && '' === $b5_warned( $u ), $u['text'] );
+		if ( ! $want ) {
+			check( "beta.5 the question before it says that there may have been a password ($kind, $now now)", 'stale_revision' === $q['code'] && false !== strpos( $q['text'], 'does not say whether the content had a password' ) && false !== strpos( $q['text'], 'set it in WordPress first' ), $q['text'] );
+		}
+	}
+	foreach ( array( 'draft', 'pending', 'future' ) as $was ) {
+		$id = $make( '', $was );
+		$r  = $b5_old( $b5_write( $tool, $id, array( $text => '<p>mine</p>' ) ) );
+		$b5_set( $id, 'private', '' );
+		check( "beta.5 an older snapshot does not turn a private $kind into $was", 'password_gone' === $b5_undo( $r )['reason'] && 'private/' === $b5_is( $id ) );
+	}
+	$b5_set( $id, 'draft', '' );
+	check( "beta.5 nor put a draft of a $kind on schedule", 'password_gone' === $b5_undo( $r )['reason'] );
+	$id = $make( '', 'private' );
+	$r  = $b5_old( $b5_write( $tool, $id, array( $text => '<p>mine</p>' ) ) );
+	$u = $b5_undo( $r );
+	check( "beta.5 an older snapshot puts back a text of a private $kind", ! $u['error'] && 'private/' === $b5_is( $id ) && '<p>old</p>' === $b5_body( $id ), $u['text'] );
+	$b5_set( $id, 'draft', '' );
+	$u = $b5_undo( $r );
+	check( "beta.5 but it makes a $kind private", ! $u['error'] && 'private/' === $b5_is( $id ), $u['text'] );
+	// The rollback of a failed write.
+	$id = $make( 'pw' );
+	$s  = 'post' === $kind ? Kapp_MCP_Snapshots::post( $id, 'b5' ) : Kapp_MCP_Snapshots::product( wc_get_product( $id ), 'b5' );
+	$b5_set( $id, 'publish', '' );
+	get_post( $id )->post_content = '<p>written</p>';
+	$u = Kapp_MCP_Snapshots::restore( $s, false );
+	check( "beta.5 a rollback of a $kind does not show it without its password", is_wp_error( $u ) && 'password_gone' === $u->get_error_data()['reason'] && '<p>written</p>' === $b5_body( $id ) );
+}
+$id = mkproduct();
+$s  = Kapp_MCP_Snapshots::product( wc_get_product( $id ), 'b5' );
+wp_trash_post( $id );
+$u = Kapp_MCP_Snapshots::restore( $s, false );
+check( 'beta.5 a rollback takes no product out of the trash', is_wp_error( $u ) && 'in_trash' === $u->get_error_data()['reason'] && 'trash' === get_post( $id )->post_status );
+$id = mk( 'B5', '<p>old</p>' );
+$b5_set( $id, 'publish', 'pw' );
+$r = $b5_write( 'update_post', $id, array( 'content' => '<p>for everyone</p>' ) );
+$b5_set( $id, 'publish', '' );
+wp_trash_post( $id );
+check( 'beta.5 password removed, then into the trash: the undo does not publish the old text', 'password_gone' === $b5_undo( $r )['reason'] && 'trash/' === $b5_is( $id ) && '<p>for everyone</p>' === $b5_body( $id ) );
+$id = mk( 'B5' );
+$b5_set( $id, 'publish', '' );
+$r = $b5_old( $b5_write( 'update_post', $id, array( 'title' => 'mine' ) ) );
+$GLOBALS['meta'][ $id ]['_wp_trash_meta_status'] = array( 'publish' ); // As beta.4 left it when it took a post out of the trash.
+$b5_set( $id, 'private', '' );
+wp_trash_post( $id );
+check( 'beta.5 the last note of the trash counts', array( 'publish', 'private' ) === $GLOBALS['meta'][ $id ]['_wp_trash_meta_status'] && 'password_gone' === $b5_undo( $r )['reason'] && 'trash/' === $b5_is( $id ) );
+$r2 = $b5_old( $b5_write( 'update_post', $id, array( 'title' => 'mine 2' ) ) );
+delete_post_meta( $id, '_wp_trash_meta_status' );
+check( 'beta.5 in the trash without a note: may have been private', 'password_gone' === $b5_undo( $r )['reason'] );
+$b5_set( $id, 'private', '' );
+$u = $b5_undo( $r2 );
+check( 'beta.5 private content can go back to the trash', ! $u['error'] && 'trash/' === $b5_is( $id ), $u['text'] );
+// The redo of a deletion (B1-L3).
+$id = mk( 'B5', '<p>x</p>', 'page', 'publish' );
+$u  = $b5_undo( $b5_write( 'delete_post', $id, array() ) );
+$b  = array( 'data' => array( 'snapshot_id' => $u['data']['undo_this_restore'] ) );
+$GLOBALS['on_trash'] = fn() => false;
+$t = $b5_quick( $b );
+unset( $GLOBALS['on_trash'] );
+check( 'beta.5 a redo whose move WordPress refuses is a failure', 'write_failed' === $t['code'] && 'publish/' === $b5_is( $id ), $t['text'] );
+$t = $b5_undo( $b );
+check( 'beta.5 the redo of a deletion moves the comments too and leaves the notes of WordPress', ! $t['error'] && 'trash/' === $b5_is( $id ) && ! empty( $GLOBALS['comments_in_trash'][ $id ] ) && array( 'publish' ) === $GLOBALS['meta'][ $id ]['_wp_trash_meta_status'], $t['text'] );
+$t = $b5_undo( array( 'data' => array( 'snapshot_id' => $t['data']['undo_this_restore'] ) ) );
+check( 'beta.5 and its undo brings them back', ! $t['error'] && 'publish/' === $b5_is( $id ) && empty( $GLOBALS['comments_in_trash'][ $id ] ), $t['text'] );
+$GLOBALS['meta'][ $id ]['_wp_trash_meta_status'] = array( 'draft' ); // Left by a plain change of the status.
+$t = $b5_undo( $b );
+check( 'beta.5 no second note of WordPress', ! $t['error'] && 'trash/' === $b5_is( $id ) && array( 'draft' ) === $GLOBALS['meta'][ $id ]['_wp_trash_meta_status'], $t['text'] );
+// Settings → Reading.
+$id = mk( 'B5', '<p>x</p>', 'page', 'publish' );
+$b5_front( $id, $id );
+$u = $b5_undo( $b5_write( 'update_post', $id, array( 'status' => 'private' ) ) );
+check( 'beta.5 a front page without a password can become private and come back', ! $u['error'] && '' === $b5_warned( $u ), $u['text'] );
+$r = $b5_write( 'update_post', $id, array( 'title' => 'mine' ) );
+wp_trash_post( $id );
+$u = $b5_undo( $r );
+check( 'beta.5 both missing settings are told', ! $u['error'] && false !== strpos( $b5_warned( $u ), 'The page was the front page and the posts page of the site' ), $u['text'] );
+$b5_front( $id, 0 );
+$r = $b5_write( 'update_post', $id, array( 'title' => 'mine 2' ) );
+wp_trash_post( $id );
+$GLOBALS['update_error_before_write'] = 'synthetic';
+$u = $b5_undo( $r );
+unset( $GLOBALS['update_error_before_write'] );
+check( 'beta.5 the front page is named also when WordPress refuses the fields', 'partial_failure' === $u['code'] && false !== strpos( json_decode( $u['text'], true )['error']['message'] ?? $u['text'], 'Settings → Reading' ), $u['text'] );
+$id = mk( 'B5', '<p>x</p>', 'page', 'draft' );
+$b5_front( $id, 0 );
+check( 'beta.5 a front page that is a draft is not deleted either', 'reading_setting' === $b5_write( 'delete_post', $id, array() )['reason'] );
+$id = mk( 'B5', '<p>x</p>', 'page', 'publish' );
+$b5_front( $id, $id );
+$GLOBALS['options']['show_on_front'] = 'posts'; // The Customizer keeps the numbers.
+$r = $b5_write( 'delete_post', $id, array() );
+$u = $b5_undo( $r );
+check( 'beta.5 a former front page can be deleted and comes back, nothing to tell', ! $r['error'] && ! $u['error'] && '' === $b5_warned( $u ) && 'publish/' === $b5_is( $id ), $u['text'] );
+$b5_front( 0, 0 );
+// Undo records: XML-RPC goes by the rights of the type, so there are none (MG-M1).
+Kapp_MCP_Snapshots::register();
+$type = $GLOBALS['post_types']['kapp_mcp_snapshot'] ?? array();
+$all  = array( 'read', 'read_post', 'edit_post', 'delete_post', 'create_posts', 'publish_posts', 'read_private_posts', 'edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'delete_posts', 'delete_others_posts', 'delete_private_posts', 'delete_published_posts' );
+sort( $all );
+$got = array_keys( $type['capabilities'] ?? array() );
+sort( $got );
+check( 'beta.5 nobody has a right to the undo records', $all === $got && array( 'do_not_allow' ) === array_values( array_unique( $type['capabilities'] ) ) && false === $type['map_meta_cap'] && array( false, false, false, false ) === array( $type['public'], $type['show_ui'], $type['show_in_rest'], $type['can_export'] ), json_encode( $type ) );
 
 exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' no-trash 2>&1', $no_trash, $rc );
 check( 'beta.4 a site without a trash: nothing is deleted for good (6 checks in a process of their own)', 0 === $rc && 6 === count( preg_grep( '/^PASS /', $no_trash ) ), implode( "\n     ", $no_trash ) );

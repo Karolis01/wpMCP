@@ -2,7 +2,7 @@
 
 > Safe, self-hosted MCP plugin for WordPress + WooCommerce + Divi — read-only by default, scoped write permissions, preview/confirmation, snapshot before supported writes, rollback, conflict detection, audit log, no hosted relay.
 
-**Status: 0.2.0-beta.4 — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
+**Status: 0.2.0-beta.5 — BETA, for supervised use only.** Try it on a staging copy first and keep independent backups. It is not a substitute for a backup. It is not claimed to be production-ready, and it is not safe to leave an AI agent running unsupervised on a live site. See [Limitations](#limitations).
 
 ![Earlier wpMCP fixture demo: a read-only start, a previewed change, a snapshot and an undo](docs/media/demo.gif)
 
@@ -27,9 +27,9 @@ See the [tested matrix](#tested-matrix) for what has actually been exercised.
 
 Do this on **staging**.
 
-1. Download `guarded-mcp-0.2.0-beta.4.zip` and `guarded-mcp-0.2.0-beta.4.zip.sha256` from the [beta.4 release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
+1. Download `guarded-mcp-0.2.0-beta.5.zip` and `guarded-mcp-0.2.0-beta.5.zip.sha256` from the [beta.5 release](https://github.com/Karolis01/wpMCP/releases) and check the ZIP against the checksum:
    ```sh
-   shasum -a 256 -c guarded-mcp-0.2.0-beta.4.zip.sha256   # or: sha256sum -c guarded-mcp-0.2.0-beta.4.zip.sha256
+   shasum -a 256 -c guarded-mcp-0.2.0-beta.5.zip.sha256   # or: sha256sum -c guarded-mcp-0.2.0-beta.5.zip.sha256
    ```
 2. **Install:** *Plugins → Add New → Upload Plugin*, choose the ZIP, then **Activate**. The new-install plugin folder is `guarded-mcp/`. Existing `kapp-mcp/` installations must first use the legacy-folder update ZIP and follow the [migration steps](docs/GUARDED-MCP-MIGRATION.md); do not uninstall to update.
 3. **Create a dedicated agent user:** *Users → Add New*. Use role **Editor** (content) or **Shop Manager** (content + WooCommerce). Do not use an Administrator.
@@ -145,7 +145,8 @@ Treat everything the agent reads as untrusted. See [prompt injection](#prompt-in
 | **Post-type allowlist** | Generic post tools reach only `post`, `page`, Divi layout and template types, and (read-only) `product`. Orders, coupons, privacy requests, menus, attachments and internal records answer `not_found`. |
 | **Snapshot before write** | Each supported write first stores a snapshot and reads it back. If that fails, nothing is written (`snapshot_failed`). `create_post` stores its snapshot before it inserts the post. |
 | **Verify after write** | The saved record is read back and compared with what was intended, including the title, content and excerpt (for products the name and descriptions) when they were not changed. On a mismatch wpMCP tries to restore the snapshot and returns `verification_failed`. If WordPress saves and then returns an error, wpMCP restores the snapshot and re-reads the object; the result's `rollback.rolled_back` is `true` only if the object matches the snapshot again. |
-| **Rollback** | `restore_snapshot` puts the saved state back. For `create_post` the "created" snapshot restores by moving the new post to trash. A restore that moves an object into or out of the trash also needs the `destructive` category, and so does taking a trashed post or product out of the trash with `update_post` or `wc_save_product`. |
+| **Rollback** | `restore_snapshot` puts the saved state back. For `create_post` the "created" snapshot restores by moving the new post to trash. A restore that moves an object into or out of the trash also needs the `destructive` category. |
+| **Refuse rather than lose** | WordPress drops some things with a change of the status, and no undo could bring them back. wpMCP refuses such a change (`forbidden`, with a reason): making content **private** that has a password (`password_protected`), an undo that would show content without the password that it had when the snapshot was taken (`password_gone`), deleting the front page or the posts page (`reading_setting`), and moving something into or out of the trash by its status alone, which would leave its comments or reviews behind (`in_trash`). The message says what to do in WordPress instead. |
 | **Preview** | Every write tool accepts `dry_run: true` and returns what would change (`from` → `to`) without writing or snapshotting. |
 | **Confirm** | Price/stock fields, any status change, `delete_post`, `replace_in_post` with `replace_all`, every settings write and every restore need `confirm: true`. Without it you get `approval_required` and the same preview. |
 | **Conflict detection** | Reads return `modified_gmt`. Writes to existing posts, products and Additional CSS must send it back as `expected_modified`. If someone edited in the meantime you get `stale_revision` and nothing is written. A restore needs the object to be unchanged since the write that made the snapshot, unless you pass the current value as `expected_modified` to restore anyway. |
@@ -163,7 +164,7 @@ Treat everything the agent reads as untrusted. See [prompt injection](#prompt-in
 | `publish` | Status changes to or from `publish`, `private` and `future`; publishing drafts | Without it, any such status change is refused. |
 | `woo` | `wc_save_product`, restore of product snapshots | Update only, simple products, listed fields only. See below. |
 | `settings` | `update_option` (allowlisted options), `update_custom_css` (only if a CSS post already exists), restore of option/CSS snapshots | **Off by default.** Needs `manage_options` on the user (Additional CSS needs `edit_theme_options` as well), so with WordPress's default roles an Editor or Shop Manager agent user **cannot** make settings writes. |
-| `destructive` | `delete_post`; restores that move an object into or out of the trash, including undoing a `create_post`; taking a trashed post or product out of the trash with `update_post` or `wc_save_product` | **Off by default.** Moves to trash only. Never permanent. |
+| `destructive` | `delete_post`; restores that move an object into or out of the trash, including undoing a `create_post` | **Off by default.** Moves to trash only. Never permanent. |
 
 `wc_save_product` can change `name`, `description`, `short_description`, `status`, `regular_price`, `sale_price`, `manage_stock`, `stock_quantity` and `stock_status`, and nothing else. Prices are decimal strings (at most 9 digits and 4 decimals, no sign; an empty `sale_price` removes the sale), the sale price must be below the regular price, stock is a whole number from 0 to 1,000,000, `stock_quantity` needs `manage_stock` on, `stock_status` can be set only while it is off, and `status` is one of `publish`, `draft`, `private` or `pending`. Anything else is refused with `invalid_input`.
 
@@ -219,7 +220,7 @@ The plugin header requires WordPress 7.1 or newer and PHP 8.2 or newer.
 | `woo` | `wc_save_product` |
 | `settings` | `update_option`, `update_custom_css` |
 | `destructive` | `delete_post` |
-| Rollback | `restore_snapshot`: listed when `content`, `woo` or `settings` is enabled; it needs the category of the snapshot it restores, plus `destructive` when it moves an object into or out of the trash. `update_post` and `wc_save_product` also need `destructive` to take a trashed object out of the trash |
+| Rollback | `restore_snapshot`: listed when `content`, `woo` or `settings` is enabled; it needs the category of the snapshot it restores, plus `destructive` when it moves an object into or out of the trash. Nothing else takes an object out of the trash |
 | **Disabled** | `upload_media`, `wp_rest`, `clear_cache` |
 
 ## Limitations
@@ -228,6 +229,10 @@ Please read these before connecting a real site.
 
 **Backups and recovery**
 - **Snapshots are not backups.** They hold the previous values of the fields wpMCP may change on that object (for a post: title, content, excerpt, status, slug, parent and menu order), in your database. They are not a copy of your site, can be evicted, and are deleted on uninstall. Keep host-level backups.
+- **Not part of an undo:** the password of a post, its part in *Settings → Reading*, whether it is sticky, categories and tags. When somebody has deleted the front page or posts page in WordPress and an undo brings it back, the answer says that the setting must be made again.
+- **Some undos are left to you.** An undo does not move a product into or out of the trash: restore it in WordPress first. When the content had a password at the time of the snapshot and has none now, every undo that visitors would see is refused, also one of a title or a price, and whoever removed the password: set a password in WordPress and repeat the undo, or make the change there. So is an undo from private back to a draft or pending. The undo of a draft that stays a draft is done; the answer says that the password is missing. This is about the fields of the content. The undo of one custom field, such as the featured image, does not look at the password.
+- **Undo records stay in the database while the plugin is deactivated.** They hold earlier values, also option values that wpMCP hides from the agent, such as keys in Divi's settings. While the plugin is active nobody can open them through WordPress. While it is deactivated but still installed, an Editor or Shop manager can read or delete one through XML-RPC; the numbers can be found by trying. They cannot change what a record holds. Delete the plugin if you no longer use it: the uninstall removes the records. Database backups contain them too. The update does not check old records: if somebody with such a login may have changed one through XML-RPC on an earlier version, do not undo changes that were made before the update.
+- **Snapshots of versions before 0.2.0-beta.5 do not say whether there was a password.** When the content has none now, wpMCP refuses to turn private content back into a draft, pending, scheduled or published, and to publish or schedule a draft or pending content. Set the status in WordPress in these cases. **Known limit:** if the content is public or scheduled now, or a page or post is in the trash and was public or scheduled before, such an undo can still put back text that was protected. If somebody has saved it since, the question that comes before the undo (`stale_revision`) says that there may have been a password; set one first if it needs it.
 - Side effects outside the database are not undone: emails, webhooks, cache or search-index updates, and anything another plugin does when a post or product is saved.
 - WordPress itself permanently empties the trash after its retention period (30 days by default).
 - Restoring a **draft** that has no fixed publish date sets its date fields (`post_date`, `post_modified`) to the time of the restore, because WordPress re-dates such drafts on every save. Content, title, status, slug and meta are restored.
@@ -293,11 +298,11 @@ Take a backup first if you want to keep any snapshots or the audit log. Uninstal
 
 ## Internal names
 
-The display name is **Guarded MCP**. New installs use `guarded-mcp/guarded-mcp.php`; an additional `wpMCP-0.2.0-beta.4.zip` preserves `kapp-mcp/kapp-mcp.php` for safe in-place updates. Options, tables, classes, hooks, REST `/wp-json/kapp-mcp/v1/mcp`, the settings-page URL and public tool names retain their `kapp_mcp` identifiers. Follow the [mandatory migration steps](docs/GUARDED-MCP-MIGRATION.md), especially before deleting an older copy.
+The display name is **Guarded MCP**. New installs use `guarded-mcp/guarded-mcp.php`; an additional `wpMCP-0.2.0-beta.5.zip` preserves `kapp-mcp/kapp-mcp.php` for safe in-place updates. Options, tables, classes, hooks, REST `/wp-json/kapp-mcp/v1/mcp`, the settings-page URL and public tool names retain their `kapp_mcp` identifiers. Follow the [mandatory migration steps](docs/GUARDED-MCP-MIGRATION.md), especially before deleting an older copy.
 
 ## Documentation
 
-- [Release notes for 0.2.0-beta.4](docs/RELEASE-NOTES-v0.2.0-beta.4.md) ([0.2.0-beta.3](docs/RELEASE-NOTES-v0.2.0-beta.3.md))
+- [Release notes for 0.2.0-beta.5](docs/RELEASE-NOTES-v0.2.0-beta.5.md) ([0.2.0-beta.4](docs/RELEASE-NOTES-v0.2.0-beta.4.md), [0.2.0-beta.3](docs/RELEASE-NOTES-v0.2.0-beta.3.md))
 - [Earlier release notes for 0.2.0-beta.2](docs/RELEASE-NOTES-v0.2.0-beta.2.md) ([earlier: 0.2.0-beta.1](docs/RELEASE-NOTES-v0.2.0-beta.1.md))
 - [Using wpMCP on a client store](docs/CLIENT-STORE-SAFETY.md)
 - [Security policy and how to report a vulnerability](SECURITY.md)

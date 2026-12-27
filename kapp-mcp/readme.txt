@@ -3,7 +3,7 @@ Tags: mcp, ai, woocommerce, divi, rollback
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.0-beta.4
+Stable tag: 0.2.0-beta.5
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -47,7 +47,7 @@ wpMCP is not affiliated with or endorsed by WordPress, the WordPress Foundation 
 
 == Installation ==
 
-1. For a new install, upload `guarded-mcp-0.2.0-beta.4.zip` through **Plugins → Add New → Upload Plugin**, or place its `guarded-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS. Existing `kapp-mcp` installs must FIRST update in place with `wpMCP-0.2.0-beta.4.zip` using "Replace current with uploaded"; do not uninstall to update. Follow the migration section before switching folders or deleting a copy.
+1. For a new install, upload `guarded-mcp-0.2.0-beta.5.zip` through **Plugins → Add New → Upload Plugin**, or place its `guarded-mcp` folder in `wp-content/plugins/`, and activate it. Your site must use HTTPS. Existing `kapp-mcp` installs must FIRST update in place with `wpMCP-0.2.0-beta.5.zip` using "Replace current with uploaded"; do not uninstall to update. Follow the migration section before switching folders or deleting a copy.
 2. Create a dedicated user with the **Editor** or **Shop Manager** role.
 3. Go to **Settings → Guarded MCP**, choose that user as the agent user and save. Leave all write categories off. Until an agent user is designated, every MCP request is refused.
 4. Create an Application Password for that user under **Users → (agent user) → Edit**.
@@ -89,6 +89,12 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 
 == Changelog ==
 
+= 0.2.0-beta.5 =
+* An undo could show a password-protected page, post or product, or its old text, without its password. Such a change to private, and such an undo, are now refused.
+* Editors and Shop managers could read, change and delete the undo records of the plugin through XML-RPC, including option values that only administrators may see. Nobody can now.
+* Undoing the deletion of the front page or posts page did not bring back the setting under Settings → Reading. The deletion is now refused.
+* A new status for something in the trash, and an undo that would move a product into or out of the trash, are refused: its comments or reviews stayed in the trash.
+
 = 0.2.0-beta.4 =
 * Fixes a clean-up of old undo snapshots that could permanently delete other old private posts or pages. It happened only on a site where a plugin or theme adds post types to queries that name one, and which held 2,000 or more snapshots and private posts together.
 * On a site whose trash is disabled (`EMPTY_TRASH_DAYS` is 0) the undo of `create_post`, and the clean-up after a failed `create_post`, deleted the new post permanently. The undo is now refused and a failed create leaves the post where it is and names it.
@@ -119,6 +125,9 @@ Privately, through GitHub private vulnerability reporting: https://github.com/Ka
 
 == Upgrade Notice ==
 
+= 0.2.0-beta.5 =
+An undo could show password-protected content without its password, and Editors could read the undo records. Update before you use any write tool. Back up first.
+
 = 0.2.0-beta.4 =
 Fixes two cases in which posts could be deleted permanently. Update before you use any write tool. Back up first.
 
@@ -133,4 +142,4 @@ Beta, for supervised use only. Test on staging first. All write tools are off un
 
 == Guarded MCP migration ==
 
-The guarded-mcp ZIP is for new installs. Existing kapp-mcp installs should FIRST update in place with the wpMCP-0.2.0-beta.4 ZIP. Both packages share settings, agent user, snapshots and audit log; they differ only in folder/main-file names. Then install guarded-mcp, deactivate kapp-mcp, activate guarded-mcp and verify the saved data. Delete the old copy only after it has the safe uninstaller of beta.3 or newer, or remove its folder through a file manager without running its old uninstaller. Never delete an old beta.2 copy through Plugins while both copies are inactive: its old code cannot be protected by an inactive new plugin. Final uninstall of the last copy deletes this plugin data; WordPress users and their Application Passwords remain native WordPress data. Keep independent backups.
+The guarded-mcp ZIP is for new installs. Existing kapp-mcp installs should FIRST update in place with the wpMCP-0.2.0-beta.5 ZIP. Both packages share settings, agent user, snapshots and audit log; they differ only in folder/main-file names. Then install guarded-mcp, deactivate kapp-mcp, activate guarded-mcp and verify the saved data. Delete the old copy only after it has the safe uninstaller of beta.3 or newer, or remove its folder through a file manager without running its old uninstaller. Never delete an old beta.2 copy through Plugins while both copies are inactive: its old code cannot be protected by an inactive new plugin. Final uninstall of the last copy deletes this plugin data; WordPress users and their Application Passwords remain native WordPress data. Keep independent backups.

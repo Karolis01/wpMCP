@@ -68,7 +68,7 @@ class Kapp_MCP_Woo {
 			),
 
 			'wc_save_product'  => $t::tool(
-				'Update an existing SIMPLE product (no creation, no variations). Allowed fields only: name, description, short_description, status, regular_price, sale_price, manage_stock, stock_quantity, stock_status; anything else is refused. Prices are decimal strings like "29.90" (sale_price "" removes the sale; sale must be below regular). stock_quantity needs manage_stock on; stock_status only when manage_stock is off. Needs expected_modified from wc_get_product. Price, stock and status changes need confirm=true (use dry_run first to preview). All allowed fields are snapshotted first and the result is verified; restore_snapshot undoes it.',
+				'Update an existing SIMPLE product (no creation, no variations). Allowed fields only: name, description, short_description, status, regular_price, sale_price, manage_stock, stock_quantity, stock_status; anything else is refused. Prices are decimal strings like "29.90" (sale_price "" removes the sale; sale must be below regular). stock_quantity needs manage_stock on; stock_status only when manage_stock is off. Needs expected_modified from wc_get_product. Price, stock and status changes need confirm=true (use dry_run first to preview). Refused: private for a product with a password, and any new status for one in the trash. All allowed fields are snapshotted first and the result is verified; restore_snapshot undoes it.',
 				array_merge(
 					array(
 						'id'                => $t::id( 'Product ID to update.' ),
@@ -494,15 +494,17 @@ class Kapp_MCP_Woo {
 				return $gate;
 			}
 		}
-		// v0.2.0-beta.2 N-3: taking a product out of the trash needs the destructive category, as restore_snapshot does.
+		// WooCommerce would leave the reviews in the trash. Who may not take it out (N-3) learns this first.
 		if ( $status_change && 'trash' === $current['status'] ) {
 			if ( ! Kapp_MCP_Guard::allows( 'destructive' ) ) {
 				return Kapp_MCP_Guard::category_refusal( 'destructive' );
 			}
 			$can = Kapp_MCP_Guard::need( 'delete_post', $id );
-			if ( is_wp_error( $can ) ) {
-				return $can;
-			}
+			return is_wp_error( $can ) ? $can : Kapp_MCP_Snapshots::trash_refusal();
+		}
+		$ok = Kapp_MCP_Snapshots::status_check( $post, $fields['status'] ?? $post->post_status );
+		if ( is_wp_error( $ok ) ) {
+			return $ok;
 		}
 		// v0.2 H-1: the product save re-filters the whole stored record.
 		$kses = self::record_check( $post, $current, $fields );

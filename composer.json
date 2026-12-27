@@ -2,7 +2,7 @@
     "name": "karolis01/wpmcp",
     "description": "Guarded MCP (formerly wpMCP). Self-hosted supervised MCP server for WordPress. This Composer manifest pins development tools only; the plugin is built from kapp-mcp/.",
     "type": "project",
-    "version": "0.2.0-beta.4",
+    "version": "0.2.0-beta.5",
     "license": "GPL-3.0-or-later",
     "homepage": "https://github.com/Karolis01/wpMCP",
     "authors": [

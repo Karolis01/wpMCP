@@ -28,6 +28,7 @@ class Cleanup_DB {
             return count( $this->last_result );
         }
         if ( 0 === strpos( $sql, 'SELECT m.meta_id AS ID FROM wp_postmeta' ) ) {
+            foreach ( array( '_kapp_kind', '_kapp_target', '_kapp_post_type', '_kapp_after', '_kapp_had' ) as $key ) { if ( false === strpos( $sql, "'$key'" ) ) { throw new RuntimeException( "Orphans of $key are not looked for" ); } }
             $this->last_result = array_map( function ( $id ) { return (object) array( 'ID' => $id ); }, array_keys( $GLOBALS['meta'] ) ); return count( $this->last_result );
         }
         if ( 0 === strpos( $sql, 'DROP TABLE' ) ) {

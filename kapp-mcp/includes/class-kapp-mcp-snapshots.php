@@ -13,7 +13,7 @@
  * token (post_modified_gmt, or a hash for meta/options); restore refuses with
  * stale_revision when the object changed since, unless the caller acknowledges
  * the current token. restore() snapshots the current state first, so a restore
- * can be undone too. Records are excluded from export, REST, search and every
+ * can be undone too. Records are excluded from export, REST, XML-RPC, search and every
  * generic post tool; uninstall removes them.
  *
  * Retention: newest 20 per target and 2000 overall, but a record younger than
@@ -39,6 +39,18 @@ class Kapp_MCP_Snapshots {
 
 	const POST_FIELDS = array( 'post_title', 'post_content', 'post_excerpt', 'post_status', 'post_name', 'post_parent', 'menu_order' );
 
+	/** Meta key of what a post or product had that no field of the snapshot shows, see had(). Since 0.2.0-beta.5. */
+	const HAD = '_kapp_had';
+
+	/** Settings that WordPress clears when their page goes to the trash. */
+	const READING = array(
+		'page_on_front'  => 'front page',
+		'page_for_posts' => 'posts page',
+	);
+
+	/** Statuses that visitors do not see. */
+	const HIDDEN = array( 'draft', 'auto-draft', 'pending', 'private', 'trash' );
+
 	/** Statuses a legacy post snapshot may put back. */
 	const RESTORE_STATUSES = array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' );
 
@@ -52,6 +64,14 @@ class Kapp_MCP_Snapshots {
 		'css'     => 'settings',
 	);
 
+	/** Every right that WordPress asks for when somebody reads, adds, changes or deletes a record. */
+	const RIGHTS = array( 'read', 'read_post', 'edit_post', 'delete_post', 'create_posts', 'publish_posts', 'read_private_posts', 'edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'delete_posts', 'delete_others_posts', 'delete_private_posts', 'delete_published_posts' );
+
+	/**
+	 * Register the record type. XML-RPC serves every type by its rights, whatever "public" and
+	 * "show_in_rest" say, so nobody has any: a record holds hidden option values, and an undo
+	 * writes what it holds. The plugin itself reads and writes records without asking for rights.
+	 */
 	public static function register() {
 		register_post_type(
 			self::CPT,
@@ -66,6 +86,8 @@ class Kapp_MCP_Snapshots {
 				'query_var'           => false,
 				'rewrite'             => false,
 				'can_export'          => false,
+				'capabilities'        => array_fill_keys( self::RIGHTS, 'do_not_allow' ),
+				'map_meta_cap'        => false,
 				'supports'            => array( 'title' ),
 			)
 		);
@@ -266,6 +288,9 @@ class Kapp_MCP_Snapshots {
 		if ( '' !== $post_type ) {
 			$meta['_kapp_post_type'] = $post_type;
 		}
+		if ( 'post' === $kind || 'product' === $kind ) {
+			$meta[ self::HAD ] = self::had( (int) $target, (string) get_post( (int) $target )->post_password );
+		}
 		// serialize() keeps PHP types (objects, ints vs strings) exactly; base64 keeps
 		// content filters from touching it.
 		$payload = base64_encode( serialize( $data ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- internal snapshot payload; read back with allowed_classes stdClass only.
@@ -337,6 +362,152 @@ class Kapp_MCP_Snapshots {
 				self::discard( (int) $id ); // Looks at the type once more.
 			}
 		}
+	}
+
+	// ---- Changes of the status that an undo could not take back (0.2.0-beta.5) ----
+
+	/**
+	 * What a post has besides the fields of a snapshot and can lose with a change of its
+	 * status: a password (never its value) and its part in Settings → Reading.
+	 *
+	 * @param int    $post_id  Post.
+	 * @param string $password Its password.
+	 * @return string "password", "page_on_front" and "page_for_posts" with commas, or "none".
+	 */
+	private static function had( $post_id, $password ) {
+		$had = '' === $password ? array() : array( 'password' );
+		foreach ( self::READING as $name => $label ) {
+			if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( $name ) === $post_id ) { // Otherwise the numbers are leftovers.
+				$had[] = $name;
+			}
+		}
+		return $had ? implode( ',', $had ) : 'none';
+	}
+
+	/**
+	 * What had() has noted in a snapshot.
+	 *
+	 * @param int $snapshot_id Snapshot.
+	 * @return string[]|null Null when the snapshot is of a version that did not note it.
+	 */
+	private static function noted( $snapshot_id ) {
+		$had = (string) get_post_meta( $snapshot_id, self::HAD, true );
+		return '' === $had ? null : explode( ',', $had );
+	}
+
+	/**
+	 * Refuse a change of the status with which WordPress would drop something that no undo
+	 * brings back: the password of content that becomes private, and the setting of a front
+	 * page or posts page that goes to the trash.
+	 *
+	 * @param WP_Post $post Post as stored now.
+	 * @param string  $to   New status.
+	 * @return true|WP_Error
+	 */
+	public static function status_check( $post, $to ) {
+		if ( $to === $post->post_status ) {
+			return true;
+		}
+		if ( 'private' === $to && '' !== (string) $post->post_password ) {
+			return self::refused( 'password_protected', 'This content is protected with a password. WordPress removes the password when content becomes private, and an undo could then publish it without one. To hide it, use the status draft, or make it private in WordPress.' );
+		}
+		$had = 'trash' === $to ? array_intersect_key( self::READING, array_flip( explode( ',', self::had( (int) $post->ID, '' ) ) ) ) : array();
+		if ( $had ) {
+			return self::refused( 'reading_setting', 'This is the ' . implode( ' and the ', $had ) . ' of the site. WordPress clears that setting when the page goes to the trash, and an undo does not bring it back. Choose another page in Settings → Reading first, or move this one to the trash in WordPress.' );
+		}
+		return true;
+	}
+
+	/**
+	 * Refuse a plain change of the status of something in the trash. Only the functions of
+	 * WordPress for the trash bring its comments and reviews back.
+	 *
+	 * @return WP_Error
+	 */
+	public static function trash_refusal() {
+		return self::refused( 'in_trash', 'This would move something into or out of the trash by its status alone. Its comments and reviews would not move with it. Do that in WordPress first, then repeat the call if it is still needed. What delete_post has deleted, restore_snapshot brings back.' );
+	}
+
+	/**
+	 * What to say when content has no password now, but had one when the snapshot was taken, or
+	 * may have had one.
+	 *
+	 * @param array $snap Snapshot.
+	 * @return string '' when there is nothing to say.
+	 */
+	public static function password_note( array $snap ) {
+		$post = 'post' === $snap['kind'] || 'product' === $snap['kind'] ? get_post( (int) $snap['target'] ) : null;
+		$had  = self::noted( $snap['id'] );
+		if ( ! $post || '' !== (string) $post->post_password || ( $had && ! in_array( 'password', $had, true ) ) ) {
+			return '';
+		}
+		return $had
+			? 'The content had a password when this snapshot was taken, and has none now.'
+			: 'This snapshot does not say whether the content had a password (snapshots of older versions do not), and it has none now.';
+	}
+
+	/**
+	 * Refuse an undo that would show content without the password that it had, or may have had.
+	 * What the snapshot holds was protected, whoever removed the password since. A snapshot that
+	 * does not say whether there was one is refused only when the undo changes the status of
+	 * something that visitors do not see now.
+	 *
+	 * @param array   $snap Snapshot.
+	 * @param WP_Post $post Post as stored now.
+	 * @param string  $to   Status after the undo.
+	 * @return true|WP_Error
+	 */
+	private static function password_check( array $snap, $post, $to ) {
+		$note = self::password_note( $snap );
+		if ( '' === $note || 'private' === $to || 'trash' === $to ) {
+			return true;
+		}
+		$from = $post->post_status;
+		if ( 'trash' === $from ) {
+			// The status before counts. The last note is the true one: content that left the trash
+			// by its status alone has kept the note of that time.
+			$notes = get_post_meta( $post->ID, '_wp_trash_meta_status', false );
+			$from  = $notes ? (string) end( $notes ) : 'trash';
+		}
+		if ( 'private' !== $from && in_array( $to, self::HIDDEN, true ) ) {
+			return true; // Visitors do not see it after the undo either; restore() tells.
+		}
+		if ( null === self::noted( $snap['id'] ) ) {
+			return ! in_array( $from, self::HIDDEN, true ) ? true : self::refused( 'password_gone', $note . ' The undo could show it without protection, now or when it is published. Set the status, and a password if it needs one, in WordPress.' );
+		}
+		return self::refused( 'password_gone', $note . ' The undo could show the content of that time without protection, now or when it is published. Set a password in WordPress and repeat the undo, or make the change there.' );
+	}
+
+	/**
+	 * Refusal of one of these checks.
+	 *
+	 * @param string $reason  Reason code.
+	 * @param string $message Explanation.
+	 * @return WP_Error
+	 */
+	private static function refused( $reason, $message ) {
+		return Kapp_MCP_Policy::error( 'forbidden', $message . ' Refused; nothing was changed.', array( 'reason' => $reason ) );
+	}
+
+	/**
+	 * Settings → Reading after a page has left the trash: WordPress does not set it again.
+	 *
+	 * @param int     $snapshot_id Snapshot that was restored.
+	 * @param WP_Post $post        The page.
+	 * @return string[] Warnings.
+	 */
+	private static function reading_warning( $snapshot_id, $post ) {
+		$had = self::noted( $snapshot_id );
+		$out = array();
+		foreach ( self::READING as $name => $label ) {
+			if ( 'page' === $post->post_type && ! get_option( $name ) && ( null === $had || in_array( $name, $had, true ) ) ) {
+				$out[] = $label;
+			}
+		}
+		if ( ! $out ) {
+			return array();
+		}
+		return array( ( $had ? 'The page was the ' : 'If the page was the ' ) . implode( $had ? ' and the ' : ' or the ', $out ) . ( $had ? ' of the site and is not any more' : ' of the site, it is not any more' ) . ': WordPress clears that setting when a page goes to the trash. Tell the user to set it again in Settings → Reading.' );
 	}
 
 	// ---- State tokens and sealing (S7) ----
@@ -777,6 +948,7 @@ class Kapp_MCP_Snapshots {
 		if ( is_wp_error( $pre ) ) {
 			return $pre;
 		}
+		$note = self::noted( $snapshot_id ) ? self::password_note( $snap ) : '';
 		switch ( $snap['kind'] ) {
 			case 'post':
 				$res = self::restore_post( $snap, $d, $snapshot_id, $before );
@@ -798,6 +970,9 @@ class Kapp_MCP_Snapshots {
 				break;
 			default:
 				return self::recovery( 'unknown snapshot kind' );
+		}
+		if ( $note && ! is_wp_error( $res ) ) {
+			$res['warnings'] = array_merge( $res['warnings'] ?? array(), array( $note . ' The undo does not bring it back: the user must set one in WordPress before the content is published, if it still needs one.' ) );
 		}
 		if ( ! is_wp_error( $res ) && ! empty( $res['undo_this_restore'] ) ) {
 			self::seal( (int) $res['undo_this_restore'] );
@@ -830,6 +1005,12 @@ class Kapp_MCP_Snapshots {
 				if ( ! $post ) {
 					return true; // The restore itself answers not_found.
 				}
+				$to = $d['post_status'] ?? $post->post_status;
+				$ok = self::status_check( $post, $to );
+				$ok = true === $ok ? self::password_check( $snap, $post, $to ) : $ok;
+				if ( is_wp_error( $ok ) ) {
+					return $ok;
+				}
 				$current = Kapp_MCP_Guard::stored_record( $post );
 				$untrash = 'trash' === $post->post_status && isset( $d['post_status'] ) && 'trash' !== $d['post_status'];
 				if ( $user || $untrash ) {
@@ -851,6 +1032,10 @@ class Kapp_MCP_Snapshots {
 				if ( ! $post || 'trash' === $post->post_status ) {
 					return true;
 				}
+				$ok = self::status_check( $post, 'trash' );
+				if ( is_wp_error( $ok ) ) {
+					return $ok;
+				}
 				$ok = Kapp_MCP_Guard::record_check( Kapp_MCP_Guard::stored_record( $post ), array() );
 				return true === $ok && $user ? Kapp_MCP_Guard::stored_template_check( $post ) : $ok;
 			case 'product':
@@ -858,6 +1043,12 @@ class Kapp_MCP_Snapshots {
 				$product = function_exists( 'wc_get_product' ) ? wc_get_product( (int) $d['id'] ) : null;
 				if ( ! $post || ! $product || ! is_array( $d['fields'] ) ) {
 					return true;
+				}
+				$to = $d['fields']['status'] ?? $post->post_status;
+				$ok = $to !== $post->post_status && in_array( 'trash', array( $to, $post->post_status ), true ) ? self::trash_refusal() : self::status_check( $post, $to );
+				$ok = true === $ok ? self::password_check( $snap, $post, $to ) : $ok;
+				if ( is_wp_error( $ok ) ) {
+					return $ok;
 				}
 				$current = Kapp_MCP_Woo::read_fields( $product );
 				if ( $user ) {
@@ -939,11 +1130,21 @@ class Kapp_MCP_Snapshots {
 		if ( is_wp_error( $before ) ) {
 			return $before;
 		}
-		$untrashed = false;
-		if ( 'trash' === get_post_status( $post_id ) && isset( $d['post_status'] ) && 'trash' !== $d['post_status'] ) {
-			$untrashed = (bool) wp_untrash_post( $post_id );
+		// Through the functions of WordPress for the trash: they also see to the comments and to
+		// its own notes about the post. A post that still has these notes needs no new ones.
+		$moved = '';
+		$from  = get_post_status( $post_id );
+		$to    = $d['post_status'] ?? $from;
+		if ( 'trash' === $from && 'trash' !== $to ) {
+			$moved = wp_untrash_post( $post_id ) ? 'taken out of the trash' : '';
+		} elseif ( 'trash' !== $from && 'trash' === $to && self::has_trash() && ! get_post_meta( $post_id, '_wp_trash_meta_status', false ) ) {
+			if ( ! wp_trash_post( $post_id ) || 'trash' !== get_post_status( $post_id ) ) {
+				return Kapp_MCP_Policy::error( 'write_failed', 'The post could not be moved to the trash.', array( 'undo_this_restore' => $before ) );
+			}
+			$moved = 'moved to the trash';
 		}
-		$res = wp_update_post( wp_slash( array_merge( array( 'ID' => $post_id ), $d ) ), true );
+		$reading = 'taken out of the trash' === $moved ? self::reading_warning( $snapshot_id, $post ) : array();
+		$res     = wp_update_post( wp_slash( array_merge( array( 'ID' => $post_id ), $d ) ), true );
 		Kapp_MCP_Divi::clear_cache( $post_id );
 		if ( is_wp_error( $res ) || ! $res ) {
 			$data = array( 'undo_this_restore' => $before );
@@ -951,8 +1152,8 @@ class Kapp_MCP_Snapshots {
 				$data['wp_error'] = (string) $res->get_error_code();
 			}
 			return Kapp_MCP_Policy::error(
-				$untrashed ? 'partial_failure' : 'write_failed',
-				$untrashed ? 'The post was untrashed but its fields could not be restored.' : 'The post could not be restored.',
+				$moved ? 'partial_failure' : 'write_failed',
+				( $moved ? "The post was $moved, but its fields could not be restored." : 'The post could not be restored.' ) . rtrim( ' ' . implode( ' ', $reading ) ),
 				$data
 			);
 		}
@@ -966,17 +1167,18 @@ class Kapp_MCP_Snapshots {
 		if ( $mismatch ) {
 			return Kapp_MCP_Policy::error(
 				'partial_failure',
-				'The restore was written but these fields differ from the snapshot: ' . implode( ', ', $mismatch ) . '.',
+				'The restore was written but these fields differ from the snapshot: ' . implode( ', ', $mismatch ) . '.' . rtrim( ' ' . implode( ' ', $reading ) ),
 				array(
 					'fields'            => $mismatch,
 					'undo_this_restore' => $before,
 				)
 			);
 		}
-		return array(
+		$out = array(
 			'restored'          => $snap['target'],
 			'undo_this_restore' => $before,
 		);
+		return $reading ? $out + array( 'warnings' => $reading ) : $out;
 	}
 
 	/**

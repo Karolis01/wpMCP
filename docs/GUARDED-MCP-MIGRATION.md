@@ -2,7 +2,7 @@
 
 This release keeps the internal kapp_mcp options, tables, snapshot type, agent-user selection, Application Password authentication and REST route. The two ZIPs contain the same plugin code with different folder/main-file names.
 
-For a new staging install choose guarded-mcp-0.2.0-beta.4.zip. Existing installations in kapp-mcp must first update in place using wpMCP-0.2.0-beta.4.zip and WordPress’s “Replace current with uploaded” flow. Back up the database and plugin files first; do not uninstall to update.
+For a new staging install choose guarded-mcp-0.2.0-beta.5.zip. Existing installations in kapp-mcp must first update in place using wpMCP-0.2.0-beta.5.zip and WordPress’s “Replace current with uploaded” flow. Back up the database and plugin files first; do not uninstall to update.
 
 To change folders after that safe update:
 

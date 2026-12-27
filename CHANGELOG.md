@@ -2,6 +2,18 @@
 
 All notable changes to wpMCP are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0-beta.5] — 2026-12-28
+
+Only the changes below. The faults are in 0.2.0-beta.4 and beta.3. The code behind the XML-RPC fault is the same in beta.1 and beta.2; otherwise older versions were not tested.
+
+### Fixed
+
+- **An undo could publish a password-protected page, post or product without its password.** WordPress removes the password when content becomes private. The undo of that change published the content again without it, and without a warning. `update_post` and `wc_save_product` now refuse to make content private that has a password (`forbidden`, reason `password_protected`); use the status draft to hide it. Every undo that would show content without the password that it had when the snapshot was taken is refused too (`password_gone`), also when the undo leaves the status alone and somebody has removed the password since. Before, such an undo could put a protected text back on a page that is public now. Snapshots of older versions do not say whether there was a password: with them an undo is refused when it would take private content out of private, or publish or schedule a draft or pending content. Other undos can still put back text that was protected; the question before the undo of public content that somebody has saved since says that there may have been one.
+- **Editors and Shop managers could read, change and delete undo records through XML-RPC.** WordPress has XML-RPC switched on by default and served the private records of the plugin there like private posts, although they were excluded everywhere else. A record can hold option values that only administrators may see, for example keys in Divi's settings. A changed record could be put back by a later undo. Authors could add records, but these could not be restored. Nobody has a right to the records any more; the plugin itself does not need one. Found by our own review; we know of no case where somebody used it.
+- **Undoing the deletion of the front page or posts page did not bring back its place in Settings → Reading.** `delete_post` now refuses to delete these pages while the site uses them (`reading_setting`). When somebody has deleted the page in WordPress and an undo brings it back, the answer has `warnings` that say what is missing.
+- **A product or post taken out of the trash by its status kept its reviews or comments in the trash.** `update_post` and `wc_save_product` with a new `status` on something in the trash are now refused (`in_trash`), and so is an undo that would move a product into or out of the trash. Restore it in WordPress first. The redo of a deletion (the undo of its undo) now also moves the comments.
+- The uninstall also finds the new note of a snapshot (`_kapp_had`) when its record is already gone.
+
 ## [0.2.0-beta.4] — 2026-12-26
 
 Only the two fixes below. Both faults could delete posts permanently and are in 0.2.0-beta.3 and older.

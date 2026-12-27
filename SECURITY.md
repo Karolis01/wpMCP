@@ -1,6 +1,6 @@
 # Security policy
 
-Guarded MCP (formerly wpMCP) gives an AI agent access to a WordPress site, so we take security reports seriously. Version 0.2.0-beta.4 is for supervised use only; see the [README](README.md).
+Guarded MCP (formerly wpMCP) gives an AI agent access to a WordPress site, so we take security reports seriously. Version 0.2.0-beta.5 is for supervised use only; see the [README](README.md).
 
 ## Reporting a vulnerability
 
@@ -15,9 +15,10 @@ We will acknowledge your report, keep you informed until it is resolved, and cre
 
 | Version | Supported |
 |---|---|
-| 0.2.0-beta.4 | Yes. Supervised use only. |
-| 0.2.0-beta.3, 0.2.0-beta.2 | No. Upgrade to 0.2.0-beta.4 (it fixes two cases in which posts could be deleted permanently). |
-| 0.2.0-beta.1 | No. Upgrade to 0.2.0-beta.4. |
+| 0.2.0-beta.5 | Yes. Supervised use only. |
+| 0.2.0-beta.4 | No. Upgrade to 0.2.0-beta.5 (an undo could show password-protected content without its password, and people with an Editor or Shop manager login could read, change and delete undo records through XML-RPC). |
+| 0.2.0-beta.3, 0.2.0-beta.2 | No. Upgrade to 0.2.0-beta.5 (beta.4 fixed two cases in which posts could be deleted permanently). |
+| 0.2.0-beta.1 | No. Upgrade to 0.2.0-beta.5. |
 | Earlier builds | **No.** An earlier 0.1.0 was an unreleased internal prototype with no write policy. Do not use. |
 
 Only the latest release receives fixes during the beta.

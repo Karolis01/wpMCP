@@ -515,7 +515,7 @@ class Kapp_MCP_Audit {
 
 	/**
 	 * Native post deletion can leave metadata behind when a deletion is vetoed.
-	 * Clean only this plugin's four snapshot keys on orphan records; retries can
+	 * Clean only this plugin's own snapshot keys on orphan records; retries can
 	 * find those rows after their parent snapshot was already removed. Respect
 	 * the same metadata-by-ID deletion API and verify progress before success.
 	 */
@@ -523,7 +523,7 @@ class Kapp_MCP_Audit {
 		global $wpdb;
 		$previous = array();
 		for ( $i = 0; $i < 1000; $i++ ) {
-			$ids = self::purge_ids( $wpdb->query( $wpdb->prepare( "SELECT m.meta_id AS ID FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.ID IS NULL AND m.meta_key IN (%s, %s, %s, %s) ORDER BY m.meta_id LIMIT 200", '_kapp_kind', '_kapp_target', '_kapp_post_type', '_kapp_after' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checked internal orphan metadata read.
+			$ids = self::purge_ids( $wpdb->query( $wpdb->prepare( "SELECT m.meta_id AS ID FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.ID IS NULL AND m.meta_key IN (%s, %s, %s, %s, %s) ORDER BY m.meta_id LIMIT 200", '_kapp_kind', '_kapp_target', '_kapp_post_type', '_kapp_after', '_kapp_had' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checked internal orphan metadata read.
 			if ( ! $ids ) {
 				return;
 			}

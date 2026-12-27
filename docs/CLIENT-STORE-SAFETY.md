@@ -56,6 +56,7 @@ Stay at the keyboard.
 - Read the preview. Check the object ID, the field names and the numbers. Then approve the real call.
 - Expect an `approval_required` reply for price or stock changes, status changes (including a `create_post` with a status other than draft), deletes, `replace_all`, settings and restores. Re-send with `confirm: true` only after you have read the preview.
 - If you get `stale_revision`, someone changed the object after the agent read it. Re-read and start again.
+- If a call is refused with `password_protected`, `password_gone`, `reading_setting` or `in_trash`, WordPress would drop something that no undo brings back, or has done so. Make that change yourself in WordPress. For `password_gone` you can also set a password for the content there and let the client repeat the undo.
 - If you get `verification_failed` (or `write_failed` with a `rollback` result), wpMCP tried to restore the snapshot. Read `rollback.rolled_back` in the reply, and check the object by hand either way.
 - Work in small steps: one page or product at a time. There are no bulk tools.
 - Check the result in the browser, on both the front end and in the Divi builder, after every change. Divi coverage is narrow (only Divi 5.20.1 was exercised), so watch for layout changes.

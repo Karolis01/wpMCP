@@ -68,7 +68,7 @@ class WP_Error {
 	}
 }
 class WP_Post {
-	public $ID, $post_date_gmt = '', $post_title = '', $post_content = '', $post_excerpt = '', $post_content_filtered = '', $post_status = 'draft', $post_name = '', $post_parent = 0, $menu_order = 0, $post_type = 'page', $post_date = '2026-01-01', $post_modified = '2026-01-01', $post_modified_gmt = '2026-01-01 00:00:00';
+	public $ID, $post_date_gmt = '', $post_title = '', $post_content = '', $post_excerpt = '', $post_content_filtered = '', $post_status = 'draft', $post_password = '', $post_name = '', $post_parent = 0, $menu_order = 0, $post_type = 'page', $post_date = '2026-01-01', $post_modified = '2026-01-01', $post_modified_gmt = '2026-01-01 00:00:00';
 }
 class WP_REST_Request {
 	private $body, $headers = array();
@@ -117,7 +117,7 @@ function apply_filters( $t, $v, ...$args ) { return isset( $GLOBALS['test_filter
 function do_action() {}
 function add_action() {}
 function register_rest_route() {}
-function register_post_type() {}
+function register_post_type( $type, $args = array() ) { $GLOBALS['post_types'][ $type ] = $args; }
 function wp_json_encode( $v, $f = 0 ) { return json_encode( $v, $f ); }
 function wp_strip_all_tags( $s ) { return strip_tags( $s ); }
 function home_url() { return 'http://example.test'; }
@@ -168,6 +168,7 @@ function wp_update_post( $arr, $err = false ) {
 		}
 	}
 	fake_save_filters( $p );
+	if ( 'private' === $p->post_status ) { $p->post_password = ''; } // Like core.
 	if ( ! empty( $GLOBALS['update_tamper'] ) ) {
 		call_user_func( $GLOBALS['update_tamper'], $p ); // v0.2 fault injection: the store keeps something else.
 	}
@@ -206,8 +207,17 @@ if ( ! function_exists( 'get_transient' ) ) {
 	function set_transient( $k, $v, $ttl = 0 ) { $GLOBALS['transients'][ $k ] = $v; return true; }
 	function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
 }
-function wp_untrash_post( $id ) { $p = get_post( $id ); $p->post_status = 'draft'; fake_save_filters( $p ); fake_touch( $p ); return $p; }
-function wp_trash_post( $id ) { $p = get_post( $id ); $p->post_status = 'trash'; fake_save_filters( $p ); fake_touch( $p ); return $p; }
+function wp_untrash_post( $id ) { $p = get_post( $id ); unset( $GLOBALS['meta'][ $id ]['_wp_trash_meta_status'], $GLOBALS['comments_in_trash'][ $id ] ); $p->post_status = 'draft'; fake_save_filters( $p ); fake_touch( $p ); return $p; }
+function wp_trash_post( $id ) {
+	$p = get_post( $id );
+	if ( 'trash' === $p->post_status || ( isset( $GLOBALS['on_trash'] ) && ! $GLOBALS['on_trash']( $id ) ) ) { return false; } // Like core; the second is a filter of another plugin.
+	if ( 'page' === $p->post_type ) { // Like core: the hook on wp_trash_post for Settings → Reading.
+		if ( (int) ( $GLOBALS['options']['page_on_front'] ?? 0 ) === $p->ID ) { $GLOBALS['options']['show_on_front'] = 'posts'; $GLOBALS['options']['page_on_front'] = 0; }
+		if ( (int) ( $GLOBALS['options']['page_for_posts'] ?? 0 ) === $p->ID ) { $GLOBALS['options']['page_for_posts'] = 0; }
+	}
+	add_post_meta( $id, '_wp_trash_meta_status', $p->post_status );
+	$GLOBALS['comments_in_trash'][ $id ] = true;
+	$p->post_status = 'trash'; fake_save_filters( $p ); fake_touch( $p ); return $p; }
 function get_post_meta( $id, $key = '', $single = false ) {
 	if ( '' === $key ) {
 		return $GLOBALS['meta'][ $id ] ?? array();
